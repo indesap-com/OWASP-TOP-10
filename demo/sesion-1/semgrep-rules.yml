@@ -1,0 +1,85 @@
+rules:
+  # ------------------------------------------------------------
+  # REGLA 1: Detección de SQL Injection por concatenación
+  # OWASP A03:2021 - Injection
+  # ------------------------------------------------------------
+  - id: owasp-sqli-string-concatenation
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      [OWASP A03:2021 - Injection] Se detectó concatenación de strings para construir una consulta SQL.
+      Las entradas del usuario (req.query, req.body, req.params) no deben concatenarse.
+      Remediación: Utilice consultas preparadas (Prepared Statements) con parámetros vinculados (?).
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+      iso27001: "A.8.28 Desarrollo seguro de software"
+    patterns:
+      - pattern-either:
+          - pattern: |
+              const $SQL = "SELECT " + ... + $X + ...;
+          - pattern: |
+              db.query("SELECT " + ... + $X + ...)
+          - pattern: |
+              const $SQL = `SELECT ${...}...`;
+
+  # ------------------------------------------------------------
+  # REGLA 2: Detección de SSRF en llamadas fetch()
+  # OWASP A10:2021 - Server-Side Request Forgery
+  # ------------------------------------------------------------
+  - id: owasp-ssrf-unvalidated-fetch
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: |
+      [OWASP A10:2021 - SSRF] Se detectó una petición HTTP (fetch) utilizando directamente una URL
+      proporcionada por el usuario (req.body, req.query, etc.) sin validación de esquema ni lista blanca.
+      Remediación: Valide protocolo (solo https:), aplique allowlist de nombres de host y bloquee rangos IP privados.
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      iso27001: "A.8.20 Seguridad en redes"
+    patterns:
+      - pattern: fetch($REQ.body.$URL, ...)
+
+  # ------------------------------------------------------------
+  # REGLA 3: Fuga de Información en Manejador de Errores (Stack Trace)
+  # OWASP A05:2021 - Security Misconfiguration
+  # ------------------------------------------------------------
+  - id: owasp-error-stack-trace-leak
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      [OWASP A05:2021 - Security Misconfiguration] Se detectó la inclusión de 'err.stack' en la respuesta
+      HTTP entregada al cliente. Esto expone rutas de disco locales, versiones de dependencias y lógica interna.
+      Remediación: Guarde la traza en logs privados del servidor y devuelva únicamente un mensaje genérico.
+    metadata:
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+      owasp: "A05:2021 - Security Misconfiguration"
+      iso27001: "A.8.28 Desarrollo seguro de software"
+    patterns:
+      - pattern-either:
+          - pattern: res.json({..., stack: $ERR.stack, ...})
+          - pattern: res.status(...).json({..., stack: $ERR.stack, ...})
+
+  # ------------------------------------------------------------
+  # REGLA 4: Ausencia de Control de Roles en Eliminación Crítica
+  # OWASP A01:2021 - Broken Access Control
+  # ------------------------------------------------------------
+  - id: owasp-missing-role-check-delete
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      [OWASP A01:2021 - Broken Access Control] Endpoint DELETE sobre usuarios sin comprobación explícita
+      de privilegios administrativos (req.user.role === 'admin').
+      Remediación: Verifique que el usuario autenticado cuente con privilegios de Administrador antes de ejecutar la acción.
+    metadata:
+      cwe: "CWE-285: Improper Authorization"
+      owasp: "A01:2021 - Broken Access Control"
+      iso27001: "A.5.18 Derechos de acceso privilegiado"
+    patterns:
+      - pattern: |
+          app.delete('/users/:id', auth, async ($REQ, $RES, ...) => {
+            ...
+            await User.deleteOne(...);
+            ...
+          })

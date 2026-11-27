@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratorio OWASP Top 10 - Sesión 1</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --border-color: #334155;
+      --accent: #38bdf8;
+      --accent-danger: #f43f5e;
+      --accent-success: #10b981;
+      --accent-warning: #f59e0b;
+    }
+    body {
+      background-color: var(--bg-dark);
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+    }
+    .card-header {
+      background-color: rgba(0, 0, 0, 0.2);
+      border-bottom: 1px solid var(--border-color);
+      font-weight: 600;
+    }
+    .badge-vulnerability {
+      background-color: #ef4444;
+      color: #fff;
+      font-weight: 600;
+    }
+    .badge-iso {
+      background-color: #3b82f6;
+      color: #fff;
+    }
+    .badge-role {
+      font-size: 0.75rem;
+      padding: 4px 8px;
+    }
+    pre {
+      background-color: #090d16;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      color: #38bdf8;
+      font-size: 0.85rem;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .nav-pills .nav-link {
+      color: #94a3b8;
+      border-radius: 8px;
+      font-weight: 500;
+      padding: 10px 16px;
+    }
+    .nav-pills .nav-link.active {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+    .user-pill {
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: 1px solid var(--border-color);
+    }
+    .user-pill:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .user-pill.active {
+      border-color: var(--accent);
+      background-color: rgba(56, 189, 248, 0.15);
+    }
+    .remediation-box {
+      background-color: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .exploit-btn {
+      transition: transform 0.1s;
+    }
+    .exploit-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="py-4">
+
+<div class="container-fluid px-lg-5">
+
+  <!-- HEADER -->
+  <header class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom border-secondary">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="fs-3">🛡️</span>
+        <h1 class="h3 mb-0 fw-bold text-white">Laboratorio OWASP Top 10 - Sesión 1</h1>
+        <span class="badge badge-iso">ISO/IEC 27001 - A.8.28</span>
+      </div>
+      <p class="text-secondary small mb-0 mt-1">
+        Entorno Monolítico Vulnerable diseñado para Capacitaciones y Demostraciones Prácticas de Ciberseguridad.
+      </p>
+    </div>
+    <div class="d-flex gap-2 align-items-center mt-3 mt-md-0">
+      <button class="btn btn-outline-danger btn-sm" onclick="resetDatabase()">
+        <i class="bi bi-arrow-counterclockwise"></i> Reiniciar Base de Datos
+      </button>
+      <a href="/internal/system-info" target="_blank" class="btn btn-outline-info btn-sm">
+        <i class="bi bi-hdd-network"></i> Ver Intranet / IMDS
+      </a>
+    </div>
+  </header>
+
+  <!-- PANEL DE IDENTIDAD / SESIÓN (AUTH) -->
+  <div class="card mb-4 shadow-sm">
+    <div class="card-body py-3">
+      <div class="row align-items-center">
+        <div class="col-md-3">
+          <span class="text-secondary small text-uppercase fw-semibold d-block">Identidad Activa (Token Auth)</span>
+          <span id="current-user-display" class="fw-bold text-info fs-5">
+            <i class="bi bi-person-fill"></i> Alice (Usuario Normal)
+          </span>
+        </div>
+        <div class="col-md-6">
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-dark user-pill active" id="btn-alice" onclick="selectUser('alice', 'token-alice-456', 'user', 2)">
+              👤 Alice (User #2)
+            </button>
+            <button class="btn btn-sm btn-dark user-pill" id="btn-bob" onclick="selectUser('bob', 'token-bob-789', 'user', 3)">
+              👤 Bob (User #3)
+            </button>
+            <button class="btn btn-sm btn-dark user-pill" id="btn-admin" onclick="selectUser('admin', 'token-admin-123', 'admin', 1)">
+              👑 Admin (Admin #1)
+            </button>
+            <button class="btn btn-sm btn-dark user-pill" id="btn-none" onclick="selectUser('Anonimo', '', 'none', 0)">
+              🚫 Sin Token (Anónimo)
+            </button>
+          </div>
+        </div>
+        <div class="col-md-3 text-md-end mt-2 mt-md-0">
+          <div class="small text-secondary">Token Header:</div>
+          <code id="current-token-badge" class="text-warning small text-break">token-alice-456</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVEGACIÓN POR RETOS OWASP -->
+  <ul class="nav nav-pills mb-4 gap-2 flex-wrap" id="pills-tab" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="pills-orders-tab" data-bs-toggle="pill" data-bs-target="#tab-orders" type="button">
+        1. BOLA / IDOR <span class="badge badge-vulnerability ms-1">A01</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="pills-users-tab" data-bs-toggle="pill" data-bs-target="#tab-users" type="button">
+        2. Broken Function Auth <span class="badge badge-vulnerability ms-1">A01</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="pills-sqli-tab" data-bs-toggle="pill" data-bs-target="#tab-sqli" type="button">
+        3. SQL Injection <span class="badge badge-vulnerability ms-1">A03</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="pills-ssrf-tab" data-bs-toggle="pill" data-bs-target="#tab-ssrf" type="button">
+        4. SSRF Avatar <span class="badge badge-vulnerability ms-1">A10</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="pills-error-tab" data-bs-toggle="pill" data-bs-target="#tab-error" type="button">
+        5. Error Handling <span class="badge badge-vulnerability ms-1">A05</span>
+      </button>
+    </li>
+  </ul>
+
+  <!-- CONTENIDO DE LOS TABS -->
+  <div class="tab-content" id="pills-tabContent">
+
+    <!-- TAB 1: BOLA / IDOR EN PEDIDOS -->
+    <div class="tab-pane fade show active" id="tab-orders" role="tabpanel">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Endpoint: <code class="text-info">GET /orders/:id</code></span>
+              <span class="badge bg-danger">Vulnerabilidad: BOLA / IDOR</span>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-dark border-secondary small">
+                <strong>¿Qué ocurre aquí?</strong> El código vulnerable solo hace <code>Order.findById(req.params.id)</code>. Aunque pasa por el middleware <code>auth</code>, <strong>nunca valida</strong> si el pedido pertenece al usuario logueado (<code>order.user_id === req.user.id</code>).
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label text-secondary small">Consultar Pedido por ID:</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-dark border-secondary text-secondary">/orders/</span>
+                  <input type="number" id="order-id-input" class="form-control bg-dark text-white border-secondary" value="1" min="1" max="10">
+                  <button class="btn btn-primary" onclick="testOrderQuery()">
+                    <i class="bi bi-send"></i> Enviar Petición
+                  </button>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <span class="text-secondary small d-block mb-1">Ataques Guiados:</span>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-sm btn-outline-warning exploit-btn" onclick="exploitBOLA(1)">
+                    🎯 Como Bob, consultar Pedido #1 (de Alice con Tarjeta de Crédito)
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger exploit-btn" onclick="exploitBOLA(3)">
+                    🎯 Como Bob, consultar Pedido #3 (Confidencial del Admin)
+                  </button>
+                </div>
+              </div>
+
+              <div class="remediation-box mt-4">
+                <h6 class="text-success fw-bold"><i class="bi bi-shield-check"></i> Solución Segura (Remediación):</h6>
+                <pre class="mb-0 text-success bg-transparent border-0 p-0"><code>// Validar pertenencia del recurso
+const order = await Order.findById(req.params.id);
+if (!order) return res.status(404).json({ error: 'No encontrado' });
+
+// Control de acceso horizontal (BOLA fix)
+if (order.user_id !== req.user.id && req.user.role !== 'admin') {
+  return res.status(403).json({ error: 'Prohibido: No tienes permiso' });
+}
+res.json(order);</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Respuesta del Servidor (HTTP Response)</span>
+              <span id="order-status-badge" class="badge bg-secondary">-</span>
+            </div>
+            <div class="card-body">
+              <pre id="order-response-box">// Aquí se mostrará la respuesta JSON...</pre>
+              <div class="small text-secondary mt-2">
+                <strong>Equivalente cURL:</strong>
+                <pre class="mb-0 text-secondary" id="order-curl-box">curl -H "Authorization: Bearer token-alice-456" http://localhost:3000/orders/1</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: BROKEN FUNCTION LEVEL AUTHORIZATION EN USUARIOS -->
+    <div class="tab-pane fade" id="tab-users" role="tabpanel">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Endpoint: <code class="text-info">DELETE /users/:id</code></span>
+              <span class="badge bg-danger">Vulnerabilidad: Broken Function Auth</span>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-dark border-secondary small">
+                <strong>¿Qué ocurre aquí?</strong> El endpoint para borrar usuarios tiene <code>auth</code>, pero <strong>no comprueba si el usuario tiene el rol 'admin'</strong>. Cualquier usuario raso (Alice o Bob) puede borrar a otros usuarios o incluso a los administradores del sistema.
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label text-secondary small">ID de Usuario a Eliminar:</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-dark border-secondary text-secondary">/users/</span>
+                  <input type="number" id="delete-user-input" class="form-control bg-dark text-white border-secondary" value="4" min="1">
+                  <button class="btn btn-danger" onclick="testDeleteUser()">
+                    <i class="bi bi-trash"></i> Ejecutar DELETE
+                  </button>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <span class="text-secondary small d-block mb-1">Ataques Guiados:</span>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-sm btn-outline-danger exploit-btn" onclick="exploitDelete(4)">
+                    🎯 Como Bob (user), borrar usuario de prueba #4
+                  </button>
+                  <button class="btn btn-sm btn-outline-warning exploit-btn" onclick="exploitDelete(1)">
+                    🎯 Como Bob (user), eliminar la cuenta del Admin #1
+                  </button>
+                </div>
+              </div>
+
+              <div class="remediation-box mt-4">
+                <h6 class="text-success fw-bold"><i class="bi bi-shield-check"></i> Solución Segura (Remediación):</h6>
+                <pre class="mb-0 text-success bg-transparent border-0 p-0"><code>// Middleware o verificación de Rol (RBAC)
+if (req.user.role !== 'admin') {
+  return res.status(403).json({ error: 'Se requieren permisos de Administrador' });
+}
+await User.deleteOne({ _id: req.params.id });
+res.sendStatus(204);</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Usuarios Actuales en la Base de Datos</span>
+              <button class="btn btn-sm btn-outline-light" onclick="loadLabData()">
+                <i class="bi bi-arrow-repeat"></i> Actualizar Lista
+              </button>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-dark table-sm table-hover align-middle">
+                  <thead>
+                    <tr class="text-secondary">
+                      <th>ID</th>
+                      <th>Usuario</th>
+                      <th>Rol</th>
+                      <th>Email</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-table-body">
+                    <tr><td colspan="5" class="text-center text-secondary">Cargando usuarios...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div id="delete-response-box" class="mt-2 text-info small"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: SQL INJECTION EN PRODUCTOS -->
+    <div class="tab-pane fade" id="tab-sqli" role="tabpanel">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Endpoint: <code class="text-info">GET /products/search?q=...</code></span>
+              <span class="badge bg-danger">Vulnerabilidad: SQL Injection</span>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-dark border-secondary small">
+                <strong>¿Qué ocurre aquí?</strong> El código construye la consulta directamente mediante concatenación:<br>
+                <code>"SELECT * FROM products WHERE name LIKE '%" + req.query.q + "%'"</code>.<br>
+                Esto permite inyectar sentencias SQL para alterar la lógica o extraer datos de otras tablas mediante <code>UNION SELECT</code>.
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label text-secondary small">Parámetro de Búsqueda (q):</label>
+                <div class="input-group">
+                  <input type="text" id="sqli-input" class="form-control bg-dark text-white border-secondary" value="Laptop">
+                  <button class="btn btn-primary" onclick="testProductSearch()">
+                    <i class="bi bi-search"></i> Buscar
+                  </button>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <span class="text-secondary small d-block mb-1">Payloads de Inyección Rápidos:</span>
+                <div class="d-flex flex-column gap-2">
+                  <button class="btn btn-sm btn-outline-secondary text-start" onclick="setSqliPayload('Laptop')">
+                    🔹 Búsqueda Normal: <code>Laptop</code>
+                  </button>
+                  <button class="btn btn-sm btn-outline-warning text-start" onclick="setSqliPayload(`' OR '1'='1`)">
+                    🎯 Bypass / Tautología: <code>' OR '1'='1</code> (Retorna todos los productos, incluso confidenciales)
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger text-start" onclick="setSqliPayload(`' UNION SELECT id, username, password, 0, 0, email FROM users --`)">
+                    💥 UNION SELECT: Exfiltrar credenciales de la tabla <code>users</code>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger text-start" onclick="setSqliPayload(`' UNION SELECT id, service, secret_key, 0, 0, description FROM system_secrets --`)">
+                    💥 UNION SELECT: Exfiltrar claves de infraestructura de <code>system_secrets</code>
+                  </button>
+                </div>
+              </div>
+
+              <div class="remediation-box mt-3">
+                <h6 class="text-success fw-bold"><i class="bi bi-shield-check"></i> Solución Segura (Remediación):</h6>
+                <pre class="mb-0 text-success bg-transparent border-0 p-0"><code>// Uso de Consultas Parametrizadas (Prepared Statements)
+const stmt = db.prepare("SELECT * FROM products WHERE name LIKE ?");
+const results = stmt.all(`%${req.query.q}%`);
+res.json(results);</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Resultados de la Consulta SQL</span>
+              <span id="sqli-count-badge" class="badge bg-secondary">0 registros</span>
+            </div>
+            <div class="card-body">
+              <pre id="sqli-response-box">// Resultados aparecerán aquí...</pre>
+              <div class="small text-secondary mt-2">
+                <strong>Consulta SQL que se ejecutó en el backend:</strong>
+                <pre class="mb-0 text-warning" id="sqli-query-executed">SELECT * FROM products WHERE name LIKE '%Laptop%'</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: SSRF EN IMPORTAR AVATAR -->
+    <div class="tab-pane fade" id="tab-ssrf" role="tabpanel">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Endpoint: <code class="text-info">POST /avatar/import</code></span>
+              <span class="badge bg-danger">Vulnerabilidad: SSRF</span>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-dark border-secondary small">
+                <strong>¿Qué ocurre aquí?</strong> El backend hace <code>fetch(req.body.url)</code> ciegamente. Si un atacante envía una URL local como <code>http://localhost:3000/internal/system-info</code> o metadatos de nube (<code>http://169.254.169.254</code>), el servidor la descarga y guarda su contenido, permitiendo pivotear a la red interna.
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label text-secondary small">URL del Avatar a Descargar:</label>
+                <div class="input-group">
+                  <input type="text" id="ssrf-input" class="form-control bg-dark text-white border-secondary" value="http://localhost:3000/internal/system-info">
+                  <button class="btn btn-danger" onclick="testSSRF()">
+                    <i class="bi bi-cloud-download"></i> Enviar POST
+                  </button>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <span class="text-secondary small d-block mb-1">Objetivos de Prueba:</span>
+                <div class="d-flex flex-column gap-2">
+                  <button class="btn btn-sm btn-outline-danger text-start" onclick="setSSRFUrl('http://localhost:3000/internal/system-info')">
+                    🎯 SSRF Localhost: Extraer credenciales internas (<code>/internal/system-info</code>)
+                  </button>
+                  <button class="btn btn-sm btn-outline-info text-start" onclick="setSSRFUrl('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100')">
+                    🔹 Uso Legítimo: Imagen externa de internet
+                  </button>
+                </div>
+              </div>
+
+              <div class="remediation-box mt-3">
+                <h6 class="text-success fw-bold"><i class="bi bi-shield-check"></i> Solución Segura (Remediación):</h6>
+                <pre class="mb-0 text-success bg-transparent border-0 p-0"><code>// 1. Validar protocolo (solo HTTPS)
+// 2. Lista blanca de dominios permitidos (allowlist)
+// 3. Bloquear rangos de IP privadas (RFC 1918, 127.0.0.1, 169.254.169.254)
+const parsedUrl = new URL(req.body.url);
+if (parsedUrl.protocol !== 'https:') throw new Error('Solo HTTPS');
+if (!ALLOWED_DOMAINS.includes(parsedUrl.hostname)) throw new Error('Dominio no permitido');</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Resultado del Avatar Descargado</span>
+              <span id="ssrf-status-badge" class="badge bg-secondary">-</span>
+            </div>
+            <div class="card-body">
+              <pre id="ssrf-response-box">// Esperando petición...</pre>
+              <div class="mt-3">
+                <h6 class="small text-secondary fw-bold">Contenido del archivo guardado en el servidor:</h6>
+                <div id="ssrf-preview-box" class="p-2 border border-secondary rounded bg-dark" style="min-height: 120px; max-height: 250px; overflow-y: auto;">
+                  <span class="text-muted small">Ningún avatar descargado aún.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: MANEJO DE ERRORES / INFORMATION DISCLOSURE -->
+    <div class="tab-pane fade" id="tab-error" role="tabpanel">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Manejador Global: <code class="text-info">app.use((err, req, res, next) => ...)</code></span>
+              <span class="badge bg-danger">Vulnerabilidad: Info Disclosure</span>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-dark border-secondary small">
+                <strong>¿Qué ocurre aquí?</strong> El middleware devuelve directamente <code>res.status(500).json({ error: err.message, stack: err.stack })</code>. Esto expone rutas del servidor, versiones internas, estructura del código fuente e información de infraestructura al usuario final.
+              </div>
+
+              <div class="d-flex flex-column gap-2 mb-3">
+                <button class="btn btn-warning" onclick="triggerSyntaxErrorSQL()">
+                  💥 Provocar Error de Sintaxis SQL en /products/search
+                </button>
+                <button class="btn btn-danger" onclick="triggerSimulated500()">
+                  💥 Provocar Excepción de Base de Datos / Timeout (Fuga de Credenciales)
+                </button>
+              </div>
+
+              <div class="remediation-box mt-4">
+                <h6 class="text-success fw-bold"><i class="bi bi-shield-check"></i> Solución Segura (Remediación):</h6>
+                <pre class="mb-0 text-success bg-transparent border-0 p-0"><code>// Manejo de errores seguro para producción
+app.use((err, req, res, next) => {
+  // Registrar el detalle completo únicamente en logs internos
+  logger.error(err);
+
+  // Responder al cliente con un mensaje genérico sin stack trace
+  res.status(500).json({
+    error: 'Ocurrió un error interno en el servidor.',
+    code: 'INTERNAL_SERVER_ERROR'
+  });
+});</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Detalle de Fuga de Información (Stack Trace Leak)</span>
+              <span id="error-status-badge" class="badge bg-secondary">-</span>
+            </div>
+            <div class="card-body">
+              <pre id="error-response-box">// Haz clic en uno de los botones para provocar un error 500...</pre>
+              <div class="alert alert-danger small mt-3 mb-0" id="error-leak-explanation" style="display: none;">
+                ⚠️ <strong>Peligro identificado:</strong> La respuesta expone rutas absolutas del disco, dependencias internas y mensajes de error sin filtrar.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Estado actual del cliente
+  let currentUser = {
+    username: 'alice',
+    token: 'token-alice-456',
+    role: 'user',
+    id: 2
+  };
+
+  function selectUser(username, token, role, id) {
+    currentUser = { username, token, role, id };
+    document.querySelectorAll('.user-pill').forEach(btn => btn.classList.remove('active'));
+    
+    const pill = document.getElementById(`btn-${username.toLowerCase()}`);
+    if (pill) pill.classList.add('active');
+
+    document.getElementById('current-user-display').innerHTML = `<i class="bi bi-person-fill"></i> ${username} (${role.toUpperCase()})`;
+    document.getElementById('current-token-badge').innerText = token || '(Sin token)';
+    updateOrderCurl();
+  }
+
+  function getAuthHeader() {
+    return currentUser.token ? { 'Authorization': `Bearer ${currentUser.token}` } : {};
+  }
+
+  // 1. BOLA / IDOR
+  async function testOrderQuery(id) {
+    const orderId = id !== undefined ? id : document.getElementById('order-id-input').value;
+    document.getElementById('order-id-input').value = orderId;
+    updateOrderCurl();
+
+    try {
+      const res = await fetch(`/orders/${orderId}`, {
+        headers: { ...getAuthHeader() }
+      });
+      document.getElementById('order-status-badge').innerText = `HTTP ${res.status}`;
+      document.getElementById('order-status-badge').className = res.ok ? 'badge bg-success' : 'badge bg-danger';
+      const data = await res.json();
+      document.getElementById('order-response-box').innerText = JSON.stringify(data, null, 2);
+    } catch (e) {
+      document.getElementById('order-response-box').innerText = `Error en cliente: ${e.message}`;
+    }
+  }
+
+  function updateOrderCurl() {
+    const id = document.getElementById('order-id-input').value;
+    const authHeader = currentUser.token ? `-H "Authorization: Bearer ${currentUser.token}"` : '';
+    document.getElementById('order-curl-box').innerText = `curl ${authHeader} http://localhost:3000/orders/${id}`;
+  }
+
+  function exploitBOLA(orderId) {
+    selectUser('bob', 'token-bob-789', 'user', 3);
+    testOrderQuery(orderId);
+  }
+
+  // 2. Broken Function Level Authorization
+  async function testDeleteUser(id) {
+    const userId = id !== undefined ? id : document.getElementById('delete-user-input').value;
+    try {
+      const res = await fetch(`/users/${userId}`, {
+        method: 'DELETE',
+        headers: { ...getAuthHeader() }
+      });
+      if (res.status === 204) {
+        document.getElementById('delete-response-box').innerText = `✅ Éxito (HTTP 204): Usuario #${userId} eliminado por '${currentUser.username}' (Rol: ${currentUser.role}).`;
+      } else {
+        const data = await res.json();
+        document.getElementById('delete-response-box').innerText = `❌ Error (HTTP ${res.status}): ${JSON.stringify(data)}`;
+      }
+      loadLabData();
+    } catch (e) {
+      document.getElementById('delete-response-box').innerText = `Error: ${e.message}`;
+    }
+  }
+
+  function exploitDelete(targetId) {
+    selectUser('bob', 'token-bob-789', 'user', 3);
+    testDeleteUser(targetId);
+  }
+
+  // 3. SQL Injection
+  async function testProductSearch() {
+    const q = document.getElementById('sqli-input').value;
+    const executed = `SELECT * FROM products WHERE name LIKE '%${q}%'`;
+    document.getElementById('sqli-query-executed').innerText = executed;
+
+    try {
+      const res = await fetch(`/products/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        document.getElementById('sqli-count-badge').innerText = `${data.length} registros`;
+        document.getElementById('sqli-response-box').innerText = JSON.stringify(data, null, 2);
+      } else {
+        document.getElementById('sqli-count-badge').innerText = `Error`;
+        document.getElementById('sqli-response-box').innerText = JSON.stringify(data, null, 2);
+      }
+    } catch (e) {
+      document.getElementById('sqli-response-box').innerText = `Error: ${e.message}`;
+    }
+  }
+
+  function setSqliPayload(payload) {
+    document.getElementById('sqli-input').value = payload;
+    testProductSearch();
+  }
+
+  // 4. SSRF
+  async function testSSRF() {
+    const url = document.getElementById('ssrf-input').value;
+    try {
+      const res = await fetch('/avatar/import', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader()
+        },
+        body: JSON.stringify({ url })
+      });
+      document.getElementById('ssrf-status-badge').innerText = `HTTP ${res.status}`;
+      document.getElementById('ssrf-status-badge').className = res.ok ? 'badge bg-success' : 'badge bg-danger';
+      const data = await res.json();
+      document.getElementById('ssrf-response-box').innerText = JSON.stringify(data, null, 2);
+
+      if (res.ok && currentUser.id) {
+        // Cargar el preview del avatar importado
+        loadAvatarPreview(currentUser.id);
+      }
+    } catch (e) {
+      document.getElementById('ssrf-response-box').innerText = `Error: ${e.message}`;
+    }
+  }
+
+  function setSSRFUrl(url) {
+    document.getElementById('ssrf-input').value = url;
+    testSSRF();
+  }
+
+  async function loadAvatarPreview(userId) {
+    const previewBox = document.getElementById('ssrf-preview-box');
+    previewBox.innerHTML = '<span class="text-secondary">Cargando archivo extraído...</span>';
+    try {
+      const res = await fetch(`/avatar/${userId}?t=${Date.now()}`);
+      const text = await res.text();
+      previewBox.innerHTML = `<pre class="mb-0 text-warning" style="white-space: pre-wrap;">${escapeHtml(text)}</pre>`;
+    } catch (e) {
+      previewBox.innerHTML = `<span class="text-danger">Error al cargar preview: ${e.message}</span>`;
+    }
+  }
+
+  // 5. Manejo de Errores
+  async function triggerSyntaxErrorSQL() {
+    try {
+      const res = await fetch(`/products/search?q=' OR`);
+      document.getElementById('error-status-badge').innerText = `HTTP ${res.status}`;
+      document.getElementById('error-status-badge').className = 'badge bg-danger';
+      const data = await res.json();
+      document.getElementById('error-response-box').innerText = JSON.stringify(data, null, 2);
+      document.getElementById('error-leak-explanation').style.display = 'block';
+    } catch (e) {
+      document.getElementById('error-response-box').innerText = e.message;
+    }
+  }
+
+  async function triggerSimulated500() {
+    try {
+      const res = await fetch('/api/trigger-error');
+      document.getElementById('error-status-badge').innerText = `HTTP ${res.status}`;
+      document.getElementById('error-status-badge').className = 'badge bg-danger';
+      const data = await res.json();
+      document.getElementById('error-response-box').innerText = JSON.stringify(data, null, 2);
+      document.getElementById('error-leak-explanation').style.display = 'block';
+    } catch (e) {
+      document.getElementById('error-response-box').innerText = e.message;
+    }
+  }
+
+  // Carga de datos globales del laboratorio
+  async function loadLabData() {
+    try {
+      const res = await fetch('/api/lab-data');
+      const data = await res.json();
+      const tbody = document.getElementById('users-table-body');
+      tbody.innerHTML = '';
+      data.users.forEach(u => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${u.id}</td>
+          <td><strong>${u.username}</strong></td>
+          <td><span class="badge ${u.role === 'admin' ? 'bg-danger' : 'bg-primary'} badge-role">${u.role}</span></td>
+          <td class="text-secondary small">${u.email}</td>
+          <td>
+            <button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="testDeleteUser(${u.id})">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function resetDatabase() {
+    if (!confirm('¿Deseas restaurar la base de datos al estado original?')) return;
+    try {
+      const res = await fetch('/api/reset-db', { method: 'POST' });
+      const data = await res.json();
+      alert(data.message);
+      loadLabData();
+      testProductSearch();
+    } catch (e) {
+      alert(`Error al reiniciar: ${e.message}`);
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Inicializar al cargar
+  window.addEventListener('DOMContentLoaded', () => {
+    loadLabData();
+    testProductSearch();
+  });
+</script>
+</body>
+</html>
