@@ -10,8 +10,8 @@
     "katas": "node katas.js",
     "kata": "node katas.js",
     "verify": "node katas.js --verify",
-    "sast": "bash ./scripts/run-sast.sh",
-    "dast": "bash ./scripts/run-dast.sh"
+    "sast": "node scripts/run-tool.js sast",
+    "dast": "node scripts/run-tool.js dast"
   },
   "dependencies": {
     "express": "^5.3.0"
