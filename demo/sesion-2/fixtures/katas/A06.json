@@ -1,4 +1,4 @@
 {
-  "publicFields": ["id", "email", "role", "display_name", "internal_note"],
-  "roleSource": "request"
+  "publicFields": ["id", "email", "role", "display_name"],
+  "roleSource": "stored-profile"
 }

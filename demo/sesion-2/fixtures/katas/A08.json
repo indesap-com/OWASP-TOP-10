@@ -1,6 +1,6 @@
 {
   "revisions": [
-    {"id": "rev-1", "files": {"settings.txt": "TRAINING_FAKE_HISTORY_EXAMPLE"}},
+    {"id": "rev-1", "files": {"settings.txt": "Configuración inicial de ejemplo"}},
     {"id": "rev-2", "files": {"settings.txt": "Configuración de ejemplo"}}
   ]
 }

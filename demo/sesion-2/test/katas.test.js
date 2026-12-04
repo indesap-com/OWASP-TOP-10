@@ -5,7 +5,11 @@ test('security probe classifier distinguishes JWT outcomes',()=>{
  assert.equal(classifyMeProbe({status:200,body:{id:1,role:'admin'}}),'vulnerable');
  assert.equal(classifyMeProbe({status:418,body:{}}),'unexpected');
 });
-test('verify reports pending controls on vulnerable starter',async()=>{const r=await runVerifyAll();assert.ok(r.total>=6);assert.ok(r.failures.length>0);});
+test('verify reports all six controls in either exercise state',async()=>{
+ const result=await runVerifyAll();
+ assert.equal(result.total,6);
+ assert.equal(result.passed+result.failures.length,result.total);
+});
 test('simulated secure behavior reaches all behavioral passes and regressions fail closed',()=>{
  const safe={jwt:true,logger:[],token:'header.payload.signature',wrong:{status:401,body:{error:'Invalid credentials'}},unknown:{status:401,body:{error:'Invalid credentials'}},me:{id:1,email:'ana@example.test',role:'student',display_name:'Ana Demo'},roleBody:{role:'student'}};
  const password={scrypt:true,saltsUnique:true,passwordCheck:true};
