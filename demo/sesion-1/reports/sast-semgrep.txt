@@ -1,0 +1,65 @@
+                   
+                   
+┌─────────────────┐
+│ 5 Code Findings │
+└─────────────────┘
+                
+    /src/main.js
+    ❯❱ owasp-bola-order-lookup
+          ❰❰ Blocking ❱❱
+          [OWASP A01:2021 - BOLA / IDOR] El endpoint consulta un objeto por ID (Order.findById) pero no valida
+          la pertenencia del recurso contra req.user.id. Remediación: Verifique que order.user_id ===         
+          req.user.id antes de devolver el pedido.                                                            
+                                                                                                              
+          203┆ app.get('/orders/:id', auth, async (req, res, next) => {
+          204┆   try {
+          205┆     const order = await Order.findById(req.params.id);
+          206┆     if (!order) {
+          207┆       return res.status(404).json({ error: 'Pedido no encontrado' });
+          208┆     }
+          209┆     res.json(order);
+          210┆   } catch (err) {
+          211┆     next(err);
+          212┆   }
+             [hid 1 additional lines, adjust with --max-lines-per-finding] 
+   
+    ❯❱ owasp-missing-role-check-delete
+          ❰❰ Blocking ❱❱
+          [OWASP A01:2021 - Broken Access Control] Endpoint DELETE sobre usuarios sin comprobación explícita
+          de privilegios administrativos (req.user.role === 'admin'). Remediación: Verifique que el usuario 
+          autenticado cuente con privilegios de Administrador antes de ejecutar la acción.                  
+                                                                                                            
+          218┆ app.delete('/users/:id', auth, async (req, res, next) => {
+          219┆   try {
+          220┆     await User.deleteOne({ _id: req.params.id });
+          221┆     res.sendStatus(204);
+          222┆   } catch (err) {
+          223┆     next(err);
+          224┆   }
+          225┆ });
+   
+   ❯❯❱ owasp-sqli-string-concatenation
+          ❰❰ Blocking ❱❱
+          [OWASP A03:2021 - Injection] Se detectó concatenación de strings para construir una consulta SQL.
+          Las entradas del usuario (req.query, req.body, req.params) no deben concatenarse. Remediación:   
+          Utilice consultas preparadas (Prepared Statements) con parámetros vinculados (?).                
+                                                                                                           
+          233┆ const sql = "SELECT * FROM products WHERE name LIKE '%" + searchTerm + "%'";
+   
+   ❯❯❱ owasp-ssrf-unvalidated-fetch
+          ❰❰ Blocking ❱❱
+          [OWASP A10:2021 - SSRF] Se detectó una petición HTTP (fetch) utilizando directamente una URL       
+          proporcionada por el usuario (req.body, req.query, etc.) sin validación de esquema ni lista blanca.
+          Remediación: Valide protocolo (solo https:), aplique allowlist de nombres de host y bloquee rangos 
+          IP privados.                                                                                       
+                                                                                                             
+          249┆ const img = await fetch(req.body.url);
+   
+    ❯❱ owasp-error-stack-trace-leak
+          ❰❰ Blocking ❱❱
+          [OWASP A05:2021 - Security Misconfiguration] Se detectó la inclusión de 'err.stack' en la respuesta 
+          HTTP entregada al cliente. Esto expone rutas de disco locales, versiones de dependencias y lógica   
+          interna. Remediación: Guarde la traza en logs privados del servidor y devuelva únicamente un mensaje
+          genérico.                                                                                           
+                                                                                                              
+          333┆ res.status(500).json({ error: err.message, stack: err.stack });

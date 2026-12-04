@@ -1,0 +1,28 @@
+name: Session 2 lab checks
+on:
+  push:
+    paths:
+      - 'demo/sesion-2/**'
+      - '.github/workflows/session-2-lab.yml'
+  pull_request:
+    paths:
+      - 'demo/sesion-2/**'
+      - '.github/workflows/session-2-lab.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: demo/sesion-2/package-lock.json
+      - name: Install locked dependencies
+        working-directory: demo/sesion-2
+        run: npm ci
+      - name: Run lab tests
+        working-directory: demo/sesion-2
+        run: npm test

@@ -1,0 +1,67 @@
+# OWASP Top 10: Sesión 2
+
+Laboratorio local y autocontenido sobre diseño seguro (A06), fallas criptográficas (A04), autenticación (A07), cadena de suministro (A03), integridad (A08) y registro/alertamiento (A09). La aplicación empieza intencionalmente vulnerable para que el grupo identifique, reproduzca y remedie cada defecto.
+
+## Requisitos y preparación
+
+- Node.js `>=22.13.0`; se recomienda Node 24. `node:sqlite` está disponible sin la bandera experimental desde 22.13, aunque el módulo sigue marcado experimental en esa línea.
+- Git Bash para las actividades de Gitleaks y `git-filter-repo`.
+- No se requiere cuenta, servicio externo, secreto real ni despliegue.
+
+Desde esta carpeta:
+
+```bash
+npm ci
+cp .env.example .env
+```
+
+En PowerShell se puede copiar `.env.example` como `.env`. Reemplaza `JWT_SECRET` por un valor aleatorio local de al menos 32 bytes; nunca lo compartas ni lo guardes en Git. Las credenciales son sintéticas:
+
+| Cuenta | Contraseña de entrenamiento |
+| --- | --- |
+| `ana@example.test` | `Training-Only-2026!` |
+| `admin@example.test` | `Admin-Only-2026!` |
+
+Arranca el servidor con `npm start` (usa `.env`) y en otra terminal ejecuta `npm test`. El servicio escucha en `http://localhost:3001` por defecto. La base local `data/lab.sqlite` se crea al iniciar y está excluida de Git.
+
+## Recorrido de la sesión
+
+1. **Diseño seguro (A06):** identifica límites de confianza, manejo de errores y campos que `/me` debe publicar.
+2. **Contraseñas (A04):** inspecciona el SHA-256 rápido inicial y cámbialo por scrypt con parámetros documentados y sal aleatoria por usuario. OWASP prefiere Argon2id cuando el entorno permite usarlo sin fricción.
+3. **Autenticación (A07):** `POST /login` recibe JSON `{ "email": "ana@example.test", "password": "..." }`; `GET /me` requiere `Authorization: Bearer <token>`. Ejecuta `node test-lab.js` para demostrar que el starter acepta un JWT manipulado; luego valida firma con `jwt.verify`, algoritmo HS256 explícito, issuer, audience y expiración. Obtén identidad y rol actuales desde SQLite y devuelve solo la allowlist.
+4. **Cadena de suministro (A03):** compara `fixtures/package-vulnerable.json` con `package.json`, y examina los workflows en `fixtures/`. Son ejemplos inertes: no ejecutes ni actives el fixture con `curl | bash`. El workflow activo solo instala desde lockfile y ejecuta pruebas.
+5. **Integridad (A08):** usa el preflight y el hook de pre-commit; después, si las herramientas están disponibles, crea un repo desechable bajo la carpeta temporal del sistema y practica limpieza allí.
+6. **Registro (A09):** elimina contraseñas y tokens de eventos y conserva respuestas genéricas para el cliente; los detalles de excepciones deben permanecer solo en el logger interno.
+
+`npm run katas` presenta la guía. `npm run verify` mide los controles remediados y termina con código distinto de cero mientras haya katas pendientes. Repite la verificación después de cada cambio. `npm test` prueba contratos funcionales y herramientas de apoyo; sus pruebas no requieren que el starter permanezca vulnerable.
+
+## Integridad del historial con Git Bash
+
+Primero valida las herramientas y el archivo fake-only:
+
+```bash
+bash scripts/preflight.sh
+node scripts/check-replacements.js fixtures/reemplazos.txt
+```
+
+Si `gitleaks` está instalado, el ejercicio de pre-commit ejecuta `gitleaks git --config .gitleaks-training.toml --pre-commit --staged` en el clon descartable. `npm run prepare:history-lab` crea una semilla bare local y un clon marcado bajo `%TEMP%`/`$TMPDIR`; agrega allí un canario `TRAINING_FAKE_` al índice e intenta el commit para observar el bloqueo.
+
+Solo sobre la ruta temporal que imprimió el comando, ejecuta:
+
+```bash
+bash scripts/clean-history-lab.sh "/ruta/temporal/owasp-s2-history-...-practice"
+```
+
+El script exige que el clon y la semilla marcada estén bajo el directorio temporal del sistema, el nombre de laboratorio, un marcador válido y `origin` local coincidente con la semilla antes de llamar a `git filter-repo`. Nunca uses el script sobre el repositorio del curso. Al terminar, elimina manualmente la carpeta temporal de práctica, la semilla bare y el repo de construcción asociados.
+
+Si falta `git-filter-repo`, no lo instales durante la clase: completa el ejercicio de pre-commit y observa la demostración del instructor en su repositorio desechable preparado. El workflow inseguro no se ejecuta en ningún paso.
+
+## Comandos disponibles
+
+- `npm start`: inicia con `.env`.
+- `npm test`: ejecuta las pruebas integradas de Node.
+- `npm run katas`: muestra la guía de katas.
+- `npm run verify`: verifica el estado remediado.
+- `npm run preflight`: revisa herramientas y canarios en Git Bash.
+- `npm run prepare:history-lab`: prepara el repositorio de práctica temporal.
+- `npm run clean:history-lab -- <ruta>`: limpia solo el clon temporal marcado.

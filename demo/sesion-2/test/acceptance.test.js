@@ -1,0 +1,6 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const root=path.resolve(__dirname,'..'),repo=path.resolve(root,'../..');
+test('all documented npm commands exist',()=>{const p=JSON.parse(fs.readFileSync(path.join(root,'package.json')));for(const s of ['start','test','katas','verify','preflight','prepare:history-lab','clean:history-lab'])assert.ok(p.scripts[s],`missing ${s}`);});
+test('runbook documents runtime, Git Bash, fake-only replacements and fallback',()=>{const r=fs.readFileSync(path.join(root,'readme.md'),'utf8');assert.match(r,/Node\.js `>=22\.13\.0`/);assert.match(r,/bash scripts\/preflight\.sh/);assert.match(r,/fixtures\/reemplazos\.txt/);assert.match(r,/falta `git-filter-repo`/);});
+test('instructions never direct students to rewrite course history or execute vulnerable fixture',()=>{const r=fs.readFileSync(path.join(root,'readme.md'),'utf8');assert.match(r,/Nunca uses el script sobre el repositorio del curso/);assert.match(r,/no ejecutes ni actives el fixture/);const workflow=fs.readFileSync(path.join(repo,'.github/workflows/session-2-lab.yml'),'utf8');assert.doesNotMatch(workflow,/curl[^\n]*\|\s*(ba)?sh/i);});

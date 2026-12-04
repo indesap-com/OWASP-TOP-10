@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const {isSafeDisposableRepo}=require('../scripts/history-lab-guard');
+test('committed replacements are fake-only',()=>{const rows=fs.readFileSync(path.join(root,'fixtures/reemplazos.txt'),'utf8').split(/\r?\n/).filter(x=>x.trim()&&!x.trim().startsWith('#'));assert.ok(rows.length>0);assert.ok(rows.every(x=>/^TRAINING_FAKE_[A-Z0-9_]+==>TRAINING_FAKE_REDACTED$/.test(x)));});
+test('cleanup has marker, temp-root and local-seed safety guards before filter-repo',()=>{const s=fs.readFileSync(path.join(root,'scripts/clean-history-lab.sh'),'utf8');assert.ok(s.indexOf('Refusing history rewrite outside')<s.indexOf('git -C "$resolved" filter-repo'));assert.match(s,/\.owasp-session-2-lab-marker/);assert.match(s,/remote get-url origin/);assert.match(s,/git -C "\$resolved" filter-repo/);assert.doesNotMatch(s,/--force/);});
+test('history safety classifier rejects course repo, missing marker, outside temp and non-local remote',()=>{
+ const os=require('node:os'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'owasp-s2-guard-test-')),base=path.join(temp,'owasp-s2-history-practice'),seed=path.join(temp,'owasp-s2-history-seed.git');fs.mkdirSync(base);fs.mkdirSync(seed);
+ try{fs.writeFileSync(path.join(base,'.owasp-session-2-lab-marker'),'OWASP_SESSION_2_DISPOSABLE_HISTORY_LAB');fs.writeFileSync(path.join(seed,'owasp-session-2-seed-marker'),'OWASP_SESSION_2_DISPOSABLE_HISTORY_SEED');const safe={practicePath:base,tempRoot:temp,origin:seed,seed};assert.equal(isSafeDisposableRepo(safe),true);assert.equal(isSafeDisposableRepo({...safe,practicePath:process.cwd()}),false);assert.equal(isSafeDisposableRepo({...safe,origin:'https://example.invalid/repo.git'}),false);assert.equal(isSafeDisposableRepo({...safe,seed:seed+'-missing'}),false);}finally{if(path.resolve(temp).startsWith(path.resolve(os.tmpdir())+path.sep))fs.rmSync(temp,{recursive:true,force:true});}
+});

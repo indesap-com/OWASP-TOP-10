@@ -1,0 +1,7 @@
+{
+  "name": "training-only-vulnerable-manifest",
+  "dependencies": {
+    "expresss": "*",
+    "lodash": "*"
+  }
+}

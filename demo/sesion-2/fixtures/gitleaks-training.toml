@@ -1,0 +1,8 @@
+title = "OWASP Session 2 disposable history exercise"
+
+[[rules]]
+id = "training-fake-canary"
+description = "Synthetic Session 2 canary used only in the disposable repository"
+regex = '''TRAINING_FAKE_[A-Z0-9_]+'''
+secretGroup = 0
+keywords = ["TRAINING_FAKE_"]

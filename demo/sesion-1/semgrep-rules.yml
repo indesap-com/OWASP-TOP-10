@@ -15,13 +15,10 @@ rules:
       owasp: "A03:2021 - Injection"
       iso27001: "A.8.28 Desarrollo seguro de software"
     patterns:
-      - pattern-either:
-          - pattern: |
-              const $SQL = "SELECT " + ... + $X + ...;
-          - pattern: |
-              db.query("SELECT " + ... + $X + ...)
-          - pattern: |
-              const $SQL = `SELECT ${...}...`;
+      - pattern: const $SQL = $A + $B + $C;
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i).*SELECT.*
 
   # ------------------------------------------------------------
   # REGLA 2: Detección de SSRF en llamadas fetch()
@@ -38,8 +35,7 @@ rules:
       cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
       owasp: "A10:2021 - Server-Side Request Forgery"
       iso27001: "A.8.20 Seguridad en redes"
-    patterns:
-      - pattern: fetch($REQ.body.$URL, ...)
+    pattern: fetch($REQ.body.$URL, ...)
 
   # ------------------------------------------------------------
   # REGLA 3: Fuga de Información en Manejador de Errores (Stack Trace)
@@ -56,10 +52,9 @@ rules:
       cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
       owasp: "A05:2021 - Security Misconfiguration"
       iso27001: "A.8.28 Desarrollo seguro de software"
-    patterns:
-      - pattern-either:
-          - pattern: res.json({..., stack: $ERR.stack, ...})
-          - pattern: res.status(...).json({..., stack: $ERR.stack, ...})
+    pattern-either:
+      - pattern: 'res.json({..., stack: $ERR.stack, ...})'
+      - pattern: 'res.status(...).json({..., stack: $ERR.stack, ...})'
 
   # ------------------------------------------------------------
   # REGLA 4: Ausencia de Control de Roles en Eliminación Crítica
@@ -81,5 +76,40 @@ rules:
           app.delete('/users/:id', auth, async ($REQ, $RES, ...) => {
             ...
             await User.deleteOne(...);
+            ...
+          })
+      - pattern-not: |
+          app.delete('/users/:id', auth, async ($REQ, $RES, ...) => {
+            ...
+            $REQ.user.role
+            ...
+          })
+
+  # ------------------------------------------------------------
+  # REGLA 5: BOLA / IDOR en consulta de pedidos
+  # OWASP A01:2021 - Broken Object Level Authorization
+  # ------------------------------------------------------------
+  - id: owasp-bola-order-lookup
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: |
+      [OWASP A01:2021 - BOLA / IDOR] El endpoint consulta un objeto por ID (Order.findById)
+      pero no valida la pertenencia del recurso contra req.user.id.
+      Remediación: Verifique que order.user_id === req.user.id antes de devolver el pedido.
+    metadata:
+      cwe: "CWE-639: Authorization Bypass Through User-Controlled Key"
+      owasp: "A01:2021 - Broken Object Level Authorization"
+      iso27001: "A.5.15 Control de acceso"
+    patterns:
+      - pattern: |
+          app.get('/orders/:id', auth, async ($REQ, $RES, ...) => {
+            ...
+            const $ORDER = await Order.findById(...);
+            ...
+          })
+      - pattern-not: |
+          app.get('/orders/:id', auth, async ($REQ, $RES, ...) => {
+            ...
+            $ORDER.user_id
             ...
           })
