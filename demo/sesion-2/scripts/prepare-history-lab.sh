@@ -15,15 +15,15 @@ git init -q "$work"
 git -C "$work" config user.name 'OWASP Training'
 git -C "$work" config user.email 'training@example.invalid'
 git -C "$work" remote add origin "$bare"
+cp "$lab_dir/fixtures/gitleaks-training.toml" "$work/.gitleaks-training.toml"
+printf '%s\n' 'OWASP_SESSION_2_DISPOSABLE_HISTORY_LAB' > "$work/.owasp-session-2-lab-marker"
 printf '%s\n' 'TRAINING_FAKE_AWS_ACCESS_KEY' > "$work/example.txt"
-git -C "$work" add example.txt
+git -C "$work" add example.txt .gitleaks-training.toml .owasp-session-2-lab-marker
 git -C "$work" commit -qm 'Add synthetic canary for history lab'
 git -C "$work" push -q origin HEAD
-git clone -q "$bare" "$practice"
-cp "$lab_dir/fixtures/gitleaks-training.toml" "$practice/.gitleaks-training.toml"
+git clone -q --no-local "$bare" "$practice"
 cp "$lab_dir/fixtures/pre-commit-gitleaks.sh" "$practice/.git/hooks/pre-commit"
 chmod +x "$practice/.git/hooks/pre-commit"
-printf '%s\n' 'OWASP_SESSION_2_DISPOSABLE_HISTORY_LAB' > "$practice/.owasp-session-2-lab-marker"
 git -C "$practice" config user.name 'OWASP Training'
 git -C "$practice" config user.email 'training@example.invalid'
 git -C "$practice" config --local owasp.session2Seed "$bare"

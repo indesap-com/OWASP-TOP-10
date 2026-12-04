@@ -2,10 +2,58 @@
 
 Laboratorio local y autocontenido sobre diseño seguro (A06), fallas criptográficas (A04), autenticación (A07), cadena de suministro (A03), integridad (A08) y registro/alertamiento (A09). La aplicación empieza intencionalmente vulnerable para que el grupo identifique, reproduzca y remedie cada defecto.
 
-## Requisitos y preparación
+## Prerrequisitos: Git, Git LFS y hook de Gitleaks
+
+Instala [Git for Windows](https://git-scm.com/download/win), que incluye Git Bash. Instala [Git LFS](https://git-lfs.com/) y registra sus filtros en tu usuario:
+
+En Windows, instala el cliente desde PowerShell (si usas `winget`):
+
+```powershell
+winget install --id Git.Git --exact
+winget install GitHub.GitLFS
+winget install --id Gitleaks.Gitleaks --exact
+winget install --id astral-sh.uv --exact
+```
+
+Abre una terminal nueva. Desde Git Bash, inicializa Git LFS y confirma que las tres herramientas estén disponibles:
+
+```bash
+git lfs install
+git --version
+git lfs version
+gitleaks version
+```
+
+Instala Gitleaks siguiendo el método para Windows de su [guía oficial](https://github.com/gitleaks/gitleaks#installation), y confirma que Git Bash lo encuentra:
+
+```bash
+gitleaks version
+```
+
+El hook `pre-commit` de Gitleaks para esta práctica se instala automáticamente dentro del clon temporal al ejecutar `npm run prepare:history-lab`. No copies el hook a `.git/hooks` del repositorio del curso: el script crea un repositorio desechable en `%TEMP%` y limita allí la práctica. El hook escanea los cambios staged con la configuración didáctica. Además, el workflow activo escanea el historial con Gitleaks antes de probar la aplicación. Si el repositorio pertenece a una organización, configura el secreto `GITLEAKS_LICENSE` requerido por Gitleaks Action; en repositorios personales no se necesita.
+
+Instala `git-filter-repo` como herramienta aislada de usuario:
+
+```powershell
+cd "C:\ruta\al\repositorio\demo\sesion-2"
+npm run install:history-tool
+```
+
+El comando ejecuta `uv tool install git-filter-repo`. También puedes invocar ese comando directamente desde PowerShell. Abre una sesión nueva de Git Bash y confirma `git filter-repo --version`.
+
+`git-filter-repo` es opcional para el preflight; si no está disponible, `npm run preflight` propone la instalación y muestra el recorrido alternativo del instructor. El preflight no instala herramientas.
+
+Ejecuta el diagnóstico en Git Bash desde esta carpeta:
+
+```bash
+bash scripts/preflight.sh
+```
+
+## Requisitos de ejecución
 
 - Node.js `>=22.13.0`; se recomienda Node 24. `node:sqlite` está disponible sin la bandera experimental desde 22.13, aunque el módulo sigue marcado experimental en esa línea.
-- Git Bash para las actividades de Gitleaks y `git-filter-repo`.
+- Git Bash para los scripts de la práctica de integridad.
+- Git LFS queda disponible para los materiales del curso que lo requieran; este laboratorio no rastrea su base SQLite con LFS.
 - No se requiere cuenta, servicio externo, secreto real ni despliegue.
 
 Desde esta carpeta:
@@ -44,7 +92,7 @@ bash scripts/preflight.sh
 node scripts/check-replacements.js fixtures/reemplazos.txt
 ```
 
-Si `gitleaks` está instalado, el ejercicio de pre-commit ejecuta `gitleaks git --config .gitleaks-training.toml --pre-commit --staged` en el clon descartable. `npm run prepare:history-lab` crea una semilla bare local y un clon marcado bajo `%TEMP%`/`$TMPDIR`; agrega allí un canario `TRAINING_FAKE_` al índice e intenta el commit para observar el bloqueo.
+Si `gitleaks` está instalado, el ejercicio de pre-commit ejecuta `gitleaks git --config .gitleaks-training.toml --pre-commit --staged` en el clon descartable. `npm run prepare:history-lab` crea una semilla bare local y un clon marcado bajo `%TEMP%`/`$TMPDIR`, con un canario sintético ya presente en el historial. En el clon, crea y stagea un segundo archivo `TRAINING_FAKE_...`, intenta el commit y confirma que el hook lo bloquea.
 
 Solo sobre la ruta temporal que imprimió el comando, ejecuta:
 
@@ -52,9 +100,9 @@ Solo sobre la ruta temporal que imprimió el comando, ejecuta:
 bash scripts/clean-history-lab.sh "/ruta/temporal/owasp-s2-history-...-practice"
 ```
 
-El script exige que el clon y la semilla marcada estén bajo el directorio temporal del sistema, el nombre de laboratorio, un marcador válido y `origin` local coincidente con la semilla antes de llamar a `git filter-repo`. Nunca uses el script sobre el repositorio del curso. Al terminar, elimina manualmente la carpeta temporal de práctica, la semilla bare y el repo de construcción asociados.
+Después del intento bloqueado, quita del índice y del árbol de trabajo solo el archivo de prueba que creaste dentro del clon temporal. El script de limpieza exige que el clon y la semilla marcada estén bajo el directorio temporal del sistema, el nombre de laboratorio, un marcador válido y `origin` local coincidente con la semilla antes de llamar a `git filter-repo`. Reescribe el historial sin `--force` y verifica que el canario ya no aparezca. Nunca uses el script sobre el repositorio del curso. Al terminar, elimina manualmente la carpeta temporal de práctica, la semilla bare y el repo de construcción asociados.
 
-Si falta `git-filter-repo`, no lo instales durante la clase: completa el ejercicio de pre-commit y observa la demostración del instructor en su repositorio desechable preparado. El workflow inseguro no se ejecuta en ningún paso.
+Si falta `git-filter-repo`, instala uv con `winget install --id astral-sh.uv --exact` y ejecuta `npm run install:history-tool` antes de la clase. Si no puedes instalarlo, completa el ejercicio de pre-commit y observa la demostración del instructor en su repositorio desechable preparado. El workflow inseguro no se ejecuta en ningún paso.
 
 ## Comandos disponibles
 
