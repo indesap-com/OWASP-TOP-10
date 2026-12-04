@@ -1,0 +1,4 @@
+{
+  "publicFields": ["id", "email", "role", "display_name", "internal_note"],
+  "roleSource": "request"
+}

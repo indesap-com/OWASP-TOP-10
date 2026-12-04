@@ -7,13 +7,27 @@ const authModule=require('./auth');
 const {labDb,loggerSpy}=require('./test/helpers/lab-db');
 const ROOT=__dirname;
 
-function classifyBehavior(probe,passwordState) {
+const KATAS={
+  A06:{name:'Diseño seguro',risk:'Exposición de campos internos o uso de un rol no autorizado.',method:'Se revisaron los campos públicos y el origen del rol en el perfil de ejemplo.'},
+  A04:{name:'Almacenamiento de contraseñas',risk:'Un hash rápido sin sal única reduce la protección de las contraseñas almacenadas.',method:'Se compararon el algoritmo y las sales producidas por la función de hash para dos muestras sintéticas.'},
+  A07:{name:'Autenticación JWT',risk:'La lectura de un JWT sin validarlo permite confiar en información no autenticada.',method:'Se revisó el código de autenticación y el resultado general del control de validación de JWT.'},
+  A03:{name:'Cadena de suministro',risk:'Dependencias sin fijar o código remoto sin verificar pueden introducir cambios no revisados.',method:'Se verificaron las versiones del manifiesto de práctica y la configuración activa del repositorio.'},
+  A08:{name:'Integridad de software y datos',risk:'Un secreto puede permanecer en el historial aunque ya no esté en la versión actual.',method:'Se buscaron marcadores ficticios en las revisiones del historial de ejemplo.'},
+  A09:{name:'Registro y alertamiento',risk:'Un evento que registra credenciales puede exponerlas a quien lea los logs.',method:'Se inspeccionaron los eventos capturados y se compararon las respuestas de autenticación fallida.'}
+};
+
+function hasSensitiveLogFields(probe) {
   const logs=JSON.stringify(probe.logger);
+  return /(password|token|email)/i.test(logs)||logs.includes('Training-Only-2026!')||
+    logs.includes('ana@example.test')||Boolean(probe.token&&logs.includes(probe.token));
+}
+
+function classifyBehavior(probe,passwordState) {
   return {
     A06: Object.keys(probe.me||{}).sort().join(',')==='display_name,email,id,role'&&probe.roleBody?.role==='student',
     A04: Boolean(passwordState.scrypt&&passwordState.saltsUnique&&passwordState.passwordCheck),
     A07: probe.jwt===true,
-    A09: !/(password|token|email)/i.test(logs)&&!logs.includes('Training-Only-2026!')&&!logs.includes('ana@example.test')&&!logs.includes(probe.token)&&probe.wrong?.status===probe.unknown?.status&&JSON.stringify(probe.wrong?.body)===JSON.stringify(probe.unknown?.body)
+    A09: !hasSensitiveLogFields(probe)&&probe.wrong?.status===probe.unknown?.status&&JSON.stringify(probe.wrong?.body)===JSON.stringify(probe.unknown?.body)
   };
 }
 
@@ -46,39 +60,112 @@ async function probeApp(appFactory=createApp,dbFactory=labDb) {
   } finally {await new Promise(r=>server.close(r));db.close();}
 }
 
-async function runVerifyAll({appFactory=createApp,dbFactory=labDb,repoRoot=ROOT}={}) {
-  const failures=[];
-  const pass=(name,ok)=>{if(!ok)failures.push({name});};
-  const probe=await probeApp(appFactory,dbFactory);
-  const auth=fs.readFileSync(path.join(repoRoot,'auth.js'),'utf8');
-  const main=fs.readFileSync(path.join(repoRoot,'main.js'),'utf8');
-  const p1=await authModule.hashPassword('Training-Only-2026!'),p2=await authModule.hashPassword('Training-Only-2026!');
-  const saltsUnique=Boolean(p1.salt&&p2.salt&&p1.salt!==p2.salt);
-  const record={password_hash:p1.hash,password_salt:p1.salt,salt:p1.salt,hash:p1.hash,params:p1.params};
-  const passwordCheck=await authModule.verifyPassword('Training-Only-2026!',record);
-  const behavior=classifyBehavior(probe,{scrypt:auth.includes('scrypt'),saltsUnique,passwordCheck});
-  const pkg=JSON.parse(fs.readFileSync(path.join(repoRoot,'package.json'),'utf8'));
-  const replacements=fs.readFileSync(path.join(repoRoot,'fixtures','reemplazos.txt'),'utf8');
-  const fakeOnly=replacements.split(/\r?\n/).filter(x=>x.trim()&&!x.trim().startsWith('#')).every(x=>/^TRAINING_FAKE_[A-Z0-9_]+==>TRAINING_FAKE_REDACTED$/.test(x));
-  pass('A06 Secure design',/display_name/.test(auth)&&/JWT_SECRET/.test(main)&&behavior.A06);
-  pass('A04 Password storage',auth.includes('scrypt')&&auth.includes('timingSafeEqual')&&auth.includes('randomBytes')&&auth.includes('131072')&&behavior.A04);
-  pass('A07 JWT authentication',auth.includes('jwt.verify')&&auth.includes('algorithms')&&auth.includes('issuer')&&behavior.A07);
-  const workflow=path.resolve(repoRoot,'../../.github/workflows/session-2-lab.yml');
-  const workflowText=fs.existsSync(workflow)?fs.readFileSync(workflow,'utf8'):'';
-  const actions=[...workflowText.matchAll(/uses:\s*[^@\s]+@([a-f0-9]+)/g)];
-  pass('A03 Supply chain',Boolean(pkg.dependencies?.express&&pkg.dependencies?.jsonwebtoken)&&!pkg.dependencies?.lodash&&fs.existsSync(path.join(repoRoot,'package-lock.json'))&&workflowText.includes('npm ci')&&workflowText.includes('npm test')&&actions.length>=2&&actions.every(x=>x[1].length===40)&&!(/curl[^\n]*\|\s*(ba)?sh/i).test(workflowText));
-  pass('A08 Integrity and secrets',fakeOnly&&fs.existsSync(path.join(repoRoot,'fixtures','deploy-hardened.yml')));
-  pass('A09 Safe logging',behavior.A09&&main.includes('Internal server error'));
-  const total=6,passed=total-failures.length;
-  return {passed,total,failures};
+async function evaluateKatas({appFactory=createApp,dbFactory=labDb,repoRoot=ROOT,ids=Object.keys(KATAS)}={}) {
+  const selected=new Set(ids);
+  const needsProbe=selected.has('A07')||selected.has('A09');
+  const probe=needsProbe?await probeApp(appFactory,dbFactory):null;
+  const read=(file)=>fs.readFileSync(path.join(repoRoot,file),'utf8');
+  const readScenario=(id)=>JSON.parse(read(`fixtures/katas/${id}.json`));
+  const auth=selected.has('A04')||selected.has('A07')?read('auth.js'):'';
+  const main=selected.has('A09')?read('main.js'):'';
+  const behavior=probe&&classifyBehavior(probe,{});
+  const results={};
+  if(selected.has('A06')){
+    const {publicFields,roleSource}=readScenario('A06');
+    const fieldsAllowed=Array.isArray(publicFields)&&
+      JSON.stringify([...publicFields].sort())===JSON.stringify(['display_name','email','id','role']);
+    const trustedRole=roleSource==='stored-profile';
+    results.A06={
+      passed:fieldsAllowed&&trustedRole,
+      evidence:`Campos públicos: ${fieldsAllowed?'solo los autorizados':'la lista no coincide con los campos autorizados'}. Origen del rol: ${trustedRole?'perfil almacenado':'fuente no autorizada'}.`
+    };
+  }
+  if(selected.has('A04')){
+    const p1=await authModule.hashPassword('Training-Only-2026!'),p2=await authModule.hashPassword('Training-Only-2026!');
+    const record={password_hash:p1.hash,password_salt:p1.salt,salt:p1.salt,hash:p1.hash,params:p1.params};
+    const saltsUnique=Boolean(p1.salt&&p2.salt&&p1.salt!==p2.salt);
+    const weakSample=p1.params?.algorithm==='sha256'&&!p1.salt&&!p2.salt&&p1.hash===p2.hash;
+    results.A04={
+      passed:auth.includes('scrypt')&&auth.includes('timingSafeEqual')&&auth.includes('randomBytes')&&auth.includes('131072')&&saltsUnique&&await authModule.verifyPassword('Training-Only-2026!',record),
+      evidence:weakSample
+        ? 'Ambas muestras dieron el mismo hash SHA-256 y ninguna tuvo sal.'
+        : saltsUnique?'Las dos muestras usaron sales distintas.':'Las muestras no acreditaron el uso de sales distintas.'
+    };
+  }
+  if(selected.has('A07')){
+    const hasVerification=auth.includes('jwt.verify')&&auth.includes('algorithms')&&auth.includes('issuer');
+    results.A07={
+      passed:hasVerification&&behavior.A07,
+      evidence:hasVerification
+        ? 'Se encontró código de verificación. La aplicación '+(behavior.A07?'cumplió el control.':'no cumplió el control.')
+        : 'El código no acredita la verificación de JWT exigida por la kata.'
+    };
+  }
+  if(selected.has('A03')){
+    const {dependencies}=readScenario('A03');
+    const pinned=typeof dependencies?.['training-widget']==='string'&&
+      Object.values(dependencies).every(version=>typeof version==='string'&&/^\d+\.\d+\.\d+$/.test(version));
+    const pkg=JSON.parse(fs.readFileSync(path.join(repoRoot,'package.json'),'utf8'));
+    const workflow=path.resolve(repoRoot,'../../.github/workflows/session-2-lab.yml');
+    const workflowText=fs.existsSync(workflow)?fs.readFileSync(workflow,'utf8'):'';
+    const actions=[...workflowText.matchAll(/uses:\s*[^@\s]+@([a-f0-9]+)/g)];
+    const passed=Boolean(pkg.dependencies?.express&&pkg.dependencies?.jsonwebtoken)&&!pkg.dependencies?.lodash&&fs.existsSync(path.join(repoRoot,'package-lock.json'))&&workflowText.includes('npm ci')&&workflowText.includes('npm test')&&actions.length>=2&&actions.every(x=>x[1].length===40)&&!(/curl[^\n]*\|\s*(ba)?sh/i).test(workflowText);
+    results.A03={
+      passed:pinned&&passed,
+      evidence:`Dependencia de práctica: ${pinned?'versión exacta':'falta una versión exacta'}. Configuración activa: ${passed?'supera el control':'control pendiente'}.`
+    };
+  }
+  if(selected.has('A08')){
+    const {revisions}=readScenario('A08');
+    const historyValid=Array.isArray(revisions)&&revisions.length>=2&&revisions.every(revision=>
+      revision?.files&&typeof revision.files==='object'&&!Array.isArray(revision.files)&&
+      Object.values(revision.files).every(contents=>typeof contents==='string'));
+    const found=historyValid?revisions.filter(revision=>
+      Object.values(revision.files).some(contents=>contents.includes('TRAINING_FAKE_'))).length:0;
+    const replacements=fs.readFileSync(path.join(repoRoot,'fixtures','reemplazos.txt'),'utf8');
+    const entries=replacements.split(/\r?\n/).filter(x=>x.trim()&&!x.trim().startsWith('#'));
+    const fakeOnly=entries.length>0&&entries.every(x=>/^TRAINING_FAKE_[A-Z0-9_]+==>TRAINING_FAKE_REDACTED$/.test(x));
+    const hardened=fs.existsSync(path.join(repoRoot,'fixtures','deploy-hardened.yml'));
+    results.A08={
+      passed:historyValid&&found===0&&fakeOnly&&hardened,
+      evidence:`${historyValid?`Revisiones con marcadores ficticios: ${found}/${revisions.length}.`:'El historial de ejemplo no es válido.'} Material de apoyo: ${fakeOnly&&hardened?'disponible':'control pendiente'}.`
+    };
+  }
+  if(selected.has('A09')){
+    results.A09={
+      passed:behavior.A09&&main.includes('Internal server error'),
+      evidence:hasSensitiveLogFields(probe)
+        ? 'El logger capturó campos o valores sensibles. Se omitieron sus contenidos.'
+        : 'El logger no capturó campos ni valores sensibles de las muestras.'
+    };
+  }
+  return results;
+}
+
+async function runKatas(options) {
+  const results=await evaluateKatas(options);
+  return Object.fromEntries(Object.entries(results).map(([id,result])=>[id,result.passed]));
 }
 
 async function main(){
-  if(!process.argv.includes('--verify')){console.log('Katas: A06 secure design | A04 passwords | A07 JWT | A03 supply chain | A08 integrity | A09 logging.');console.log('Remediate each control, then run npm run verify.');return;}
-  const r=await runVerifyAll();
-  console.log(`Remediated katas: ${r.passed}/${r.total}`);
-  for(const f of r.failures)console.log(`PENDING ${f.name}`);
-  if(r.failures.length)process.exitCode=1;
+  const verify=process.argv.includes('--verify');
+  const selected=process.argv.slice(2).find(x=>!x.startsWith('--'))?.toUpperCase();
+  if(selected&&!KATAS[selected]){console.error(`Kata desconocida: ${selected}. Opciones: ${Object.keys(KATAS).join(', ')}`);process.exitCode=2;return;}
+  const ids=selected?[selected]:Object.keys(KATAS);
+  const results=await evaluateKatas({ids});
+  let passed=0;
+  for(const id of ids){
+    const kata=KATAS[id];
+    const result=results[id];
+    console.log(`\n[${id}] ${kata.name}`);
+    console.log(`Riesgo evaluado: ${kata.risk}`);
+    console.log(`Cómo se comprobó: ${kata.method}`);
+    console.log(`Evidencia: ${result.evidence}`);
+    console.log(`Estado: ${result.passed?'CONTROL SUPERADO':'CONTROL PENDIENTE'}`);
+    if(result.passed)passed++;
+  }
+  if(verify)console.log(`\nResumen de katas remediadas: ${passed}/${ids.length}`);
+  if(passed<ids.length)process.exitCode=1;
 }
-if(require.main===module)main().catch(()=>{console.error('Verification failed safely.');process.exitCode=1;});
-module.exports={runVerifyAll,classifyMeProbe,probeApp,classifyBehavior};
+if(require.main===module)main().catch(()=>{console.error('Verificación fallida; revisa la configuración local del laboratorio.');process.exitCode=1;});
+module.exports={runKatas,runVerifyAll:async(options)=>{const results=await runKatas(options),failures=Object.keys(results).filter(id=>!results[id]).map(name=>({name}));return {passed:6-failures.length,total:6,failures};},classifyMeProbe,probeApp,classifyBehavior,KATAS};

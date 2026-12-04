@@ -81,7 +81,33 @@ Arranca el servidor con `npm start` (usa `.env`) y en otra terminal ejecuta `npm
 5. **Integridad (A08):** usa el preflight y el hook de pre-commit; después, si las herramientas están disponibles, crea un repo desechable bajo la carpeta temporal del sistema y practica limpieza allí.
 6. **Registro (A09):** elimina contraseñas y tokens de eventos y conserva respuestas genéricas para el cliente; los detalles de excepciones deben permanecer solo en el logger interno.
 
-`npm run katas` presenta la guía. `npm run verify` mide los controles remediados y termina con código distinto de cero mientras haya katas pendientes. Repite la verificación después de cada cambio. `npm test` prueba contratos funcionales y herramientas de apoyo; sus pruebas no requieren que el starter permanezca vulnerable.
+`npm run katas` presenta el riesgo, la comprobación, la evidencia y el estado de los seis controles. `npm run verify` comprueba todos los controles y termina con un código distinto de cero si queda alguno pendiente. `npm test` prueba los contratos funcionales y las herramientas de apoyo.
+
+### Ejecución individual y reinicio del starter
+
+Desde `demo/sesion-2`, ejecuta una kata concreta para ver qué se comprobó y qué evidencia obtuvo el verificador.
+
+```bash
+npm run kata -- A06
+npm run kata -- A04
+npm run kata -- A07
+npm run kata -- A03
+npm run kata -- A08
+npm run kata -- A09
+```
+
+En el estado inicial las seis katas deben indicar `CONTROL PENDIENTE`. Edita el archivo del ejercicio y vuelve a invocar el mismo código para comprobar la corrección.
+
+| Kata | Archivo del ejercicio | Corrección esperada |
+| --- | --- | --- |
+| A06 | `fixtures/katas/A06.json` | Limitar el perfil a `id`, `email`, `role` y `display_name`. Usar `stored-profile` como origen del rol. |
+| A04 | `auth.js` y `db.js` | Proteger las contraseñas con scrypt y sales individuales en el almacenamiento y la autenticación. |
+| A07 | `auth.js` | Validar la autenticidad y vigencia del JWT. |
+| A03 | `fixtures/katas/A03.json` | Fijar una versión exacta para la dependencia ficticia, por ejemplo `1.0.0`. |
+| A08 | `fixtures/katas/A08.json` | Retirar el marcador ficticio de las revisiones históricas y conservar ambas revisiones. |
+| A09 | `auth.js` | Eliminar los valores sensibles de los eventos de autenticación y conservar respuestas genéricas. |
+
+Los archivos JSON de A06, A03 y A08 son ejercicios independientes para editar e inspeccionar. Para reiniciar la práctica, `npm run reset:vulnerable` sobrescribe `auth.js` y esos tres archivos con su contenido inicial.
 
 ## Integridad del historial con Git Bash
 
@@ -108,7 +134,9 @@ Si falta `git-filter-repo`, instala uv con `winget install --id astral-sh.uv --e
 
 - `npm start`: inicia con `.env`.
 - `npm test`: ejecuta las pruebas integradas de Node.
-- `npm run katas`: muestra la guía de katas.
+- `npm run katas`: presenta las seis katas y su estado.
+- `npm run kata -- <A06|A04|A07|A03|A08|A09>`: explica y evalúa una kata individual.
+- `npm run reset:vulnerable`: restaura `auth.js` y los tres casos JSON de práctica.
 - `npm run verify`: verifica el estado remediado.
 - `npm run preflight`: revisa herramientas y canarios en Git Bash.
 - `npm run prepare:history-lab`: prepara el repositorio de práctica temporal.

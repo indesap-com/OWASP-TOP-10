@@ -12,6 +12,8 @@
     "start": "node --env-file=.env main.js",
     "test": "node --test \"test/**/*.test.js\"",
     "katas": "node katas.js",
+    "kata": "node katas.js",
+    "reset:vulnerable": "node scripts/reset-vulnerable.js",
     "verify": "node katas.js --verify",
     "preflight": "bash scripts/preflight.sh",
     "install:history-tool": "uv tool install git-filter-repo",
