@@ -3,8 +3,10 @@
 class ControlPendingError extends Error {}
 
 function parseInvoiceId(value) {
-  // PS-03: acepta una cadena decimal canónica de 1 a 9999 o devuelve null.
-  throw new ControlPendingError();
+  if (typeof value !== 'string' || !/^[1-9][0-9]{0,3}$/.test(value)) {
+    return null;
+  }
+  return Number(value);
 }
 
 function findInvoice(db, id, principal) {

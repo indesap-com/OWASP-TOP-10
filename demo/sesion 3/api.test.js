@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const { createServer } = require('node:http');
 const { test } = require('node:test');
 const { createApi } = require('./api');
-const { findInvoice } = require('./api-controls');
+const { findInvoice, parseInvoiceId } = require('./api-controls');
 
 const invalidRequest = { status: 400, body: { error: 'Solicitud inválida' } };
 const notFound = { status: 404, body: { error: 'Recurso no encontrado' } };
@@ -55,6 +55,17 @@ test('PS-02 · una factura ajena e inexistente producen el mismo 404', async t =
   const call = await startFixture(t, { principal: 'ana' });
   assert.deepEqual(await call('/invoices/2'), notFound);
   assert.deepEqual(await call('/invoices/9999'), notFound);
+});
+
+test('PS-03 · límites y formato decimal canónico del ID de factura', async t => {
+  assert.equal(parseInvoiceId('1'), 1);
+  assert.equal(parseInvoiceId('9999'), 9999);
+  for (const value of [1, null, '', '0', '01', '10000', ' 1', '1\n', '1.0']) {
+    assert.equal(parseInvoiceId(value), null);
+  }
+
+  const call = await startFixture(t);
+  assert.deepEqual(await call('/invoices/10000'), invalidRequest);
 });
 
 test('PS-03 · los identificadores fuera de formato o rango se rechazan sin devolver datos', async t => {
