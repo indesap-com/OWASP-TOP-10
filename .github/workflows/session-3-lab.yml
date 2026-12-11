@@ -69,8 +69,10 @@ jobs:
           package-manager-cache: false
 
       # taxonomy: GATING_CONTROL
-      - name: Verificar configuración y respuesta HTTP
+      - name: Validar código y verificar la remediación
         working-directory: 'demo/sesion 3'
-        run: node main.js --verify
+        run: |
+          npm run build
+          npm run verify
 
 # Skills framework by: INDESAP SAS V1.0.0

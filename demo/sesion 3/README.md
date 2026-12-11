@@ -7,11 +7,12 @@ La práctica usa marcadores sintéticos sin acceso a servicios. Gitleaks con `pr
 ## Preparación del facilitador · antes de iniciar el cronómetro
 
 - Comparte la URL del repositorio de práctica con la rama `lab-secretos` publicada. En `indesap-com/OWASP-TOP-10`, la rama debe incluir `demo/sesion 3` y el workflow de la sesión como base limpia. Si el laboratorio ya está publicado bajo otra rama, crea `lab-secretos` desde esa base antes de que las parejas hagan fork. Comprueba que `config.js` conserve el ejercicio por resolver.
-- En cada equipo, prepara Git, Node.js 24, Python con `pip`, Gitleaks 8.30.1 en `PATH` y `curl.exe`. Configura también la identidad de Git para el commit de la pareja. La aplicación usa los módulos incluidos en Node.js. [Descarga de Gitleaks 8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1).
+- En cada equipo, prepara Git, Node.js 24 con npm, Python con `pip`, Gitleaks 8.30.1 en `PATH` y `curl.exe`. Configura también la identidad de Git para el commit de la pareja. La aplicación usa los módulos incluidos en Node.js y puede ejecutarse directamente después del clon. [Descarga de Gitleaks 8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1).
 
 ```powershell
 git --version
 node --version
+npm.cmd --version
 python --version
 gitleaks version
 curl.exe --version
@@ -19,11 +20,11 @@ python -m pip install pre-commit
 python -m pre_commit --version
 ```
 
-## 1. Clonar el fork e instalar el hook · 5 min
+## 1. Clonar, instalar el hook y arrancar · 5 min
 
 En GitHub, creen un fork del repositorio de práctica. Al crearlo, desmarquen la opción de copiar únicamente la rama predeterminada para incluir `lab-secretos`. En la pestaña **Actions** del fork, habiliten los workflows si GitHub lo solicita. [Crear un fork](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo) · [GitHub Actions en forks](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories).
 
-Reemplacen `TU-CUENTA` con la cuenta o la organización dueña del fork y ajusten `pareja-01` al identificador de su equipo. Ejecuten el resto de la guía desde la raíz del clon.
+Reemplacen `TU-CUENTA` con la cuenta o la organización dueña del fork y ajusten `pareja-01` al identificador de su equipo. Ejecuten el resto de la guía desde la raíz del clon. En PowerShell, `npm.cmd` ejecuta npm aunque la política de Windows bloquee `npm.ps1`.
 
 ```powershell
 git clone --branch lab-secretos https://github.com/TU-CUENTA/OWASP-TOP-10.git laboratorio-secretos
@@ -36,12 +37,24 @@ python -m pre_commit install --config 'demo/sesion 3/.pre-commit-config.yaml'
 
 Confirmen que `origin` apunte al fork y que el árbol de trabajo esté limpio. El hook usa Gitleaks instalado en el equipo y revisa los cambios preparados para el commit. [Instalación de pre-commit](https://pre-commit.com/#pre-commit-install-options).
 
-## 2. Provocar y registrar el bloqueo · 8 min
-
-La kata crea `config.txt` con un marcador nuevo sin mostrar su valor. Agreguen solo ese archivo al índice y comparen el SHA antes y después del intento de commit.
+Comprueben la sintaxis del proyecto con Node.js y arranquen el servicio. `npm start` carga el archivo `.env` de la sesión si existe y muestra el comando `curl` para consultar el servicio local. Dejen el proceso en ejecución y abran una segunda consola en la raíz del clon para las katas. [Variables de entorno en Node.js](https://nodejs.org/api/cli.html#--env-file-if-existsfile).
 
 ```powershell
-node 'demo/sesion 3/katas.js' fixture
+npm.cmd --prefix 'demo/sesion 3' run build
+npm.cmd --prefix 'demo/sesion 3' start
+```
+
+## 2. Provocar y registrar el bloqueo · 8 min
+
+En la segunda consola, abran el menú numerado y elijan la kata 1.
+
+```powershell
+npm.cmd --prefix 'demo/sesion 3' run katas
+```
+
+Para ejecutar la misma kata directamente, usen `npm.cmd --prefix 'demo/sesion 3' run kata -- 1`. La kata crea `config.txt` con un marcador nuevo sin mostrar su valor. Agreguen solo ese archivo al índice y comparen el SHA antes y después del intento de commit.
+
+```powershell
 git add -- 'demo/sesion 3/config.txt'
 git diff --cached --name-only
 $headAntes = git rev-parse HEAD
@@ -56,7 +69,14 @@ La evidencia es una captura de la consola con el hallazgo redactado, la regla, l
 
 ## 3. Remediar y comprobar la configuración · 12 min
 
-Cambien de rol. Después de comprobar el rechazo, retiren del índice y borren únicamente el archivo de prueba creado en el paso anterior. Verifiquen que Git ignore `.env` y que el archivo no figure entre los versionados.
+Cambien de rol. Con el servicio aún en ejecución, consulten el estado inicial con la kata 2. La respuesta esperada de `/health` es `{"configured":false}`. La verificación local debe informar que falta el cambio en `config.js`.
+
+```powershell
+npm.cmd --prefix 'demo/sesion 3' run kata -- 2
+npm.cmd --prefix 'demo/sesion 3' run verify
+```
+
+Retiren del índice y borren únicamente el archivo de prueba creado en el paso anterior. Verifiquen que Git ignore `.env` y que el archivo no figure entre los versionados.
 
 ```powershell
 git restore --staged -- 'demo/sesion 3/config.txt'
@@ -73,22 +93,23 @@ if (-not (Test-Path -LiteralPath 'demo/sesion 3/.env')) {
 }
 ```
 
-Arranquen el servicio en una consola. Desde otra consola ejecuten `curl` para observar el estado de configuración. [Variables de entorno en Node.js](https://nodejs.org/api/cli.html#--env-filefile).
+Detengan el servicio con `Ctrl+C`, editen `getServiceToken` en `config.js` para que devuelva `process.env.LAB_SERVICE_TOKEN` y vuelvan a iniciar el servicio.
 
 ```powershell
-node --env-file='demo/sesion 3/.env' 'demo/sesion 3/main.js'
+npm.cmd --prefix 'demo/sesion 3' start
 ```
 
+Desde la segunda consola, repitan la kata 2. También pueden ejecutar el mismo chequeo con `curl` directamente. La respuesta esperada ahora es `{"configured":true}`. El cuerpo HTTP solo contiene el estado de configuración.
+
 ```powershell
+npm.cmd --prefix 'demo/sesion 3' run kata -- 2
 curl.exe -fsS http://127.0.0.1:3133/health
 ```
 
-Al inicio la respuesta esperada es `{"configured":false}`. Detengan el servicio con `Ctrl+C`, editen `getServiceToken` en `config.js` para leer `process.env.LAB_SERVICE_TOKEN` y vuelvan a iniciar el servicio. Repitan `curl` y comprueben `{"configured":true}`. La respuesta y los mensajes de la aplicación deben mostrar únicamente el estado de configuración.
-
-Ejecuten el gate local y, si pasa, preparen el cambio y creen su commit. Antes de confirmar, revisen en la lista que el único archivo preparado sea `config.js`.
+Ejecuten de nuevo la verificación local. Si pasa, preparen el cambio y creen su commit. Antes de confirmar, revisen en la lista que el único archivo preparado sea `config.js`.
 
 ```powershell
-node 'demo/sesion 3/main.js' --verify
+npm.cmd --prefix 'demo/sesion 3' run verify
 git add -- 'demo/sesion 3/config.js'
 git diff --cached --name-only
 git commit -m 'Cargar configuración del laboratorio desde el entorno'
@@ -98,7 +119,7 @@ git rev-parse HEAD
 ## 4. Revisar un historial local · 7 min
 
 ```powershell
-node 'demo/sesion 3/katas.js' history
+npm.cmd --prefix 'demo/sesion 3' run kata -- 3
 ```
 
 En la consola, sigan la creación de un repositorio temporal sin remoto. La kata incorpora un marcador sintético en el primer commit, incorpora `.env` a `.gitignore` y lo retira del índice con `git rm --cached .env` en un segundo commit. El escaneo del historial todavía debe encontrar el marcador en el primer commit. Anoten la ruta y el SHA que muestra la salida redactada. El script limpia el repositorio temporal al terminar.

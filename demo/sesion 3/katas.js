@@ -5,6 +5,7 @@ const { randomBytes } = require('node:crypto');
 const { mkdtempSync, realpathSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { basename, dirname, join } = require('node:path');
+const { createInterface } = require('node:readline');
 
 const ruleId = 'session3-training-marker';
 const findingExitCode = 23;
@@ -18,6 +19,27 @@ function createFixture() {
   writeFileSync(join(__dirname, 'config.txt'), trainingEntry(), { flag: 'wx', mode: 0o600 });
   console.log('[Kata 1] config.txt contiene un marcador sintético. Su valor queda oculto.');
   console.log('[Kata 1] Agrégalo al índice e intenta el commit con el hook instalado.');
+}
+
+function checkHealth() {
+  const curl = process.platform === 'win32' ? 'curl.exe' : 'curl';
+  const url = 'http://127.0.0.1:3133/health';
+  console.log(`[Kata 2] ${curl} -fsS ${url}`);
+  const result = spawnSync(curl, ['-fsS', '--max-time', '5', url], { encoding: 'utf8', timeout: 6_000 });
+  if (result.status !== 0) {
+    throw new Error('No se pudo consultar /health. Comprueba que curl esté instalado y ejecuta npm start en otra terminal.');
+  }
+
+  let health;
+  try {
+    health = JSON.parse(result.stdout);
+  } catch {
+    throw new Error('/health debe devolver un objeto JSON con el estado de configuración.');
+  }
+  if (typeof health?.configured !== 'boolean' || Object.keys(health).length !== 1) {
+    throw new Error('/health debe devolver únicamente configured (booleano).');
+  }
+  console.log(JSON.stringify({ configured: health.configured }));
 }
 
 function verifyHistory(repository) {
@@ -49,7 +71,7 @@ function verifyHistory(repository) {
   git('add', '--', '.env');
   git('commit', '--quiet', '-m', 'Marcador sintético en laboratorio local');
   const simulatedLeakCommit = git('rev-parse', 'HEAD');
-  console.log(`[Kata 2] Primer commit temporal con .env versionado (${simulatedLeakCommit}).`);
+  console.log(`[Kata 3] Primer commit temporal con .env versionado (${simulatedLeakCommit}).`);
 
   writeFileSync(join(repository, '.gitignore'), '.env\n', { flag: 'wx' });
   git('rm', '--cached', '--quiet', '--', '.env');
@@ -59,8 +81,8 @@ function verifyHistory(repository) {
   if (git('ls-files', '--', '.env') || git('remote')) {
     throw new Error('El repositorio temporal no quedó aislado como se esperaba.');
   }
-  console.log('[Kata 2] .env sigue en la carpeta temporal y Git lo ignora en el HEAD actual.');
-  console.log('[Kata 2] Gitleaks examina el historial y oculta el valor en el reporte.');
+  console.log('[Kata 3] .env sigue en la carpeta temporal y Git lo ignora en el HEAD actual.');
+  console.log('[Kata 3] Gitleaks examina el historial y oculta el valor en el reporte.');
 
   const result = spawnSync('gitleaks', [
     'git', '--redact=100', '--exit-code', String(findingExitCode),
@@ -75,7 +97,7 @@ function verifyHistory(repository) {
       && entry.Commit === simulatedLeakCommit)) {
     throw new Error('El reporte no confirmó el hallazgo en .env del primer commit.');
   }
-  console.log(`[Kata 2] Hallazgo confirmado. Regla ${ruleId}, archivo .env, commit ${simulatedLeakCommit}.`);
+  console.log(`[Kata 3] Hallazgo confirmado. Regla ${ruleId}, archivo .env, commit ${simulatedLeakCommit}.`);
 }
 
 function history() {
@@ -89,21 +111,49 @@ function history() {
   } finally {
     rmSync(repository, { recursive: true, force: true });
   }
-  console.log('[Kata 2] Repositorio temporal eliminado.');
+  console.log('[Kata 3] Repositorio temporal eliminado.');
 }
 
-try {
-  const action = process.argv[2];
-  if (action === 'fixture') {
-    createFixture();
-  } else if (action === 'history') {
-    history();
-  } else {
-    throw new Error('Usa node katas.js fixture o node katas.js history.');
+const katas = [
+  { number: '1', alias: 'fixture', label: 'Preparar el marcador para el commit', run: createFixture },
+  { number: '2', alias: 'health', label: 'Consultar el estado con curl', run: checkHealth },
+  { number: '3', alias: 'history', label: 'Escanear un historial temporal', run: history },
+];
+
+async function selectKata() {
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  console.log('Katas de detección de secretos');
+  for (const { number, label } of katas) {
+    console.log(`${number}. ${label}`);
   }
-} catch (error) {
+  console.log('0. Salir');
+  terminal.setPrompt('Selecciona una kata: ');
+  terminal.prompt();
+  try {
+    for await (const answer of terminal) {
+      return answer.trim();
+    }
+    return '0';
+  } finally {
+    terminal.close();
+  }
+}
+
+async function main() {
+  const action = process.argv[2] ?? await selectKata();
+  if (action === '0') {
+    return;
+  }
+  const kata = katas.find(({ number, alias }) => action === number || action === alias);
+  if (!kata) {
+    throw new Error('Selecciona 1, 2 o 3 con npm run kata -- <número>.');
+  }
+  kata.run();
+}
+
+main().catch(error => {
   console.error(error.code === 'EEXIST' ? 'La kata preservó el archivo existente.' : error.message);
   process.exitCode = 1;
-}
+});
 
 // Skills framework by: INDESAP SAS V1.0.0
