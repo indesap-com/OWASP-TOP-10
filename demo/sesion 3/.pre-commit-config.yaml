@@ -1,0 +1,10 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: Gitleaks (cambios preparados)
+        entry: gitleaks git --pre-commit --staged --redact --verbose --config 'demo/sesion 3/.gitleaks.toml'
+        language: system
+        pass_filenames: false
+        files: '^demo/sesion 3/'
+# Skills framework by: INDESAP SAS V1.0.0
