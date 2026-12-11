@@ -18,14 +18,25 @@ function findInvoice(db, id, principal) {
 }
 
 function parseProfileUpdate(body) {
-  // Acepta un objeto con la única propiedad nombre. Rechaza tipos y campos extra.
-  // Recorta el nombre y valida de 1 a 60 caracteres y los separadores internos.
-  throw new ControlPendingError();
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return null;
+  }
+  const fields = Object.keys(body);
+  if (fields.length !== 1 || fields[0] !== 'nombre' || typeof body.nombre !== 'string') {
+    return null;
+  }
+
+  const nombre = body.nombre.trim();
+  const namePattern = /^\p{L}[\p{L}\p{M}]*(?:[ '’-]\p{L}[\p{L}\p{M}]*)*$/u;
+  if ([...nombre].length > 60 || !namePattern.test(nombre)) {
+    return null;
+  }
+  return { nombre };
 }
 
 function logUnexpectedError(logError, ref, operation, error) {
-  // Registra {ref, operation, code} con un código operativo de una lista permitida.
-  // Evita imprimir el objeto Error, la petición o el contenido de la base de datos.
+  const code = error?.code === 'SQLITE_BUSY' ? 'SQLITE_BUSY' : 'UNEXPECTED_ERROR';
+  logError({ ref, operation, code });
 }
 
 module.exports = {

@@ -114,7 +114,9 @@ test('Validación · el perfil rechaza nombre de tipo, longitud y formato incorr
     { rule: 'tipo', value: 42 },
     { rule: 'longitud mínima', value: '' },
     { rule: 'longitud máxima', value: 'A'.repeat(61) },
+    { rule: 'longitud máxima con letras astrales', value: '\u{10400}'.repeat(61) },
     { rule: 'formato', value: 'Ana 2' },
+    { rule: 'separador en el extremo', value: '-Ana' },
   ];
   for (const { rule, value } of invalidNames) {
     assert.deepEqual(await updateProfile(call, { nombre: value }), invalidRequest, rule);
@@ -124,12 +126,18 @@ test('Validación · el perfil rechaza nombre de tipo, longitud y formato incorr
 
 test('Campos permitidos · se guarda el nombre y se conserva el rol', async t => {
   const call = await startFixture(t);
-  const profile = { nombre: 'Ana María', rol: 'member' };
-  assert.deepEqual(await updateProfile(call, { nombre: profile.nombre }), {
-    status: 200,
-    body: profile,
-  });
-  assert.deepEqual(await call('/me'), { status: 200, body: profile });
+  const nombreDe60Letras = '\u{10400}'.repeat(60);
+  for (const [input, nombre] of [
+    ['  Ana-María O’Connor  ', 'Ana-María O’Connor'],
+    [nombreDe60Letras, nombreDe60Letras],
+  ]) {
+    const profile = { nombre, rol: 'member' };
+    assert.deepEqual(await updateProfile(call, { nombre: input }), {
+      status: 200,
+      body: profile,
+    });
+    assert.deepEqual(await call('/me'), { status: 200, body: profile });
+  }
 });
 
 test('Campos permitidos · un campo adicional rechaza la actualización completa', async t => {
@@ -142,19 +150,23 @@ test('Campos permitidos · un campo adicional rechaza la actualización completa
 
 test('Errores genéricos · la referencia de respuesta correlaciona el registro interno seguro', async t => {
   const failure = new Error('detalle interno del fixture');
-  failure.code = 'SQLITE_BUSY';
-  const logs = [];
-  const call = await startFixture(t, {
-    db: { prepare() { throw failure; } },
-    logError: entry => logs.push(entry),
-  });
+  for (const [failureCode, expectedCode] of [
+    ['SQLITE_BUSY', 'SQLITE_BUSY'],
+    ['detalle interno del fixture', 'UNEXPECTED_ERROR'],
+  ]) {
+    failure.code = failureCode;
+    const logs = [];
+    const call = await startFixture(t, {
+      db: { prepare() { throw failure; } },
+      logError: entry => logs.push(entry),
+    });
 
-  const { status, body } = await call('/me');
-  assert.equal(status, 500);
-  assert.match(body.ref, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
-  assert.deepEqual(body, { error: 'Error interno', ref: body.ref });
-  assert.deepEqual(logs, [{ ref: body.ref, operation: 'profile.read', code: 'SQLITE_BUSY' }]);
+    const { status, body } = await call('/me');
+    assert.equal(status, 500);
+    assert.match(body.ref, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
+    assert.deepEqual(body, { error: 'Error interno', ref: body.ref });
+    assert.deepEqual(logs, [{ ref: body.ref, operation: 'profile.read', code: expectedCode }]);
+  }
 });
 
-// Añade aquí una prueba adicional de borde y nombra el control que verifica.
 // Skills framework by: INDESAP SAS V1.0.0
