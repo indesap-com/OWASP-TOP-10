@@ -10,9 +10,11 @@ function parseInvoiceId(value) {
 }
 
 function findInvoice(db, id, principal) {
-  // PS-02/PS-03: prepara SQL fijo con un parámetro por ID y dueño.
-  // Pasa los argumentos por separado y devuelve solo id y amountCents.
-  throw new ControlPendingError();
+  return db.prepare(`
+    SELECT id, amount_cents AS amountCents
+    FROM invoices
+    WHERE id = ? AND owner = ?
+  `).get(id, principal);
 }
 
 function parseProfileUpdate(body) {

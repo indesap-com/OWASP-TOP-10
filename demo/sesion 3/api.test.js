@@ -49,6 +49,13 @@ test('PS-02 · el dueño lee su factura y la API devuelve los campos públicos',
     status: 200,
     body: { id: 1, amountCents: 12000 },
   });
+
+  const callAsBea = await startFixture(t, { principal: 'bea' });
+  assert.deepEqual(await callAsBea('/invoices/2'), {
+    status: 200,
+    body: { id: 2, amountCents: 25000 },
+  });
+  assert.deepEqual(await callAsBea('/invoices/1'), notFound);
 });
 
 test('PS-02 · una factura ajena e inexistente producen el mismo 404', async t => {
