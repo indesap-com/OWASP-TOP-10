@@ -21,25 +21,51 @@ function createFixture() {
   console.log('[Kata 1] Agrégalo al índice e intenta el commit con el hook instalado.');
 }
 
-function checkHealth() {
+function runCurl(number, path, args, displayedArgs) {
   const curl = process.platform === 'win32' ? 'curl.exe' : 'curl';
-  const url = 'http://127.0.0.1:3133/health';
-  console.log(`[Kata 2] ${curl} -fsS ${url}`);
-  const result = spawnSync(curl, ['-fsS', '--max-time', '5', url], { encoding: 'utf8', timeout: 6_000 });
+  const url = `http://127.0.0.1:3133${path}`;
+  console.log(`[Kata ${number}] ${curl} ${displayedArgs} ${url}`);
+  const result = spawnSync(curl, [...args, '--max-time', '5', url], { encoding: 'utf8', timeout: 6_000 });
   if (result.status !== 0) {
-    throw new Error('No se pudo consultar /health. Comprueba que curl esté instalado y ejecuta npm start en otra terminal.');
+    throw new Error(`No se pudo consultar ${path}. Comprueba que curl esté instalado y ejecuta npm start en otra terminal.`);
   }
+  return result.stdout;
+}
 
-  let health;
+function parseResponse(body, path) {
   try {
-    health = JSON.parse(result.stdout);
+    return JSON.parse(body);
   } catch {
-    throw new Error('/health debe devolver un objeto JSON con el estado de configuración.');
+    throw new Error(`${path} debe devolver un objeto JSON.`);
   }
+}
+
+function checkHealth() {
+  const path = '/health';
+  const health = parseResponse(runCurl(2, path, ['-fsS'], '-fsS'), path);
   if (typeof health?.configured !== 'boolean' || Object.keys(health).length !== 1) {
     throw new Error('/health debe devolver únicamente configured (booleano).');
   }
   console.log(JSON.stringify({ configured: health.configured }));
+}
+
+function checkInvoice() {
+  const path = '/invoices/1';
+  const result = runCurl(4, path, ['-sS', '-w', '\n%{http_code}'], '-sS -w "\\n%{http_code}"');
+  const separator = result.lastIndexOf('\n');
+  const status = Number(result.slice(separator + 1));
+  console.log(`HTTP ${status}`);
+  const invoice = parseResponse(result.slice(0, separator), path);
+
+  if (status === 503 && invoice?.error === 'Control pendiente') {
+    console.log('Resultado inicial esperado: control pendiente. Ejecuta npm test para ver qué debes corregir.');
+    return;
+  }
+  if (status !== 200 || invoice?.id !== 1 || !Number.isInteger(invoice.amountCents)
+      || Object.keys(invoice).length !== 2) {
+    throw new Error('La consulta propia debe devolver solo el ID y el importe de la factura ficticia.');
+  }
+  console.log(JSON.stringify({ id: invoice.id, amountCents: invoice.amountCents }));
 }
 
 function verifyHistory(repository) {
@@ -118,6 +144,7 @@ const katas = [
   { number: '1', alias: 'fixture', label: 'Preparar el marcador para el commit', run: createFixture },
   { number: '2', alias: 'health', label: 'Consultar el estado con curl', run: checkHealth },
   { number: '3', alias: 'history', label: 'Escanear un historial temporal', run: history },
+  { number: '4', alias: 'invoice', label: 'Consultar una factura propia con curl', run: checkInvoice },
 ];
 
 async function selectKata() {
@@ -146,7 +173,7 @@ async function main() {
   }
   const kata = katas.find(({ number, alias }) => action === number || action === alias);
   if (!kata) {
-    throw new Error('Selecciona 1, 2 o 3 con npm run kata -- <número>.');
+    throw new Error('Selecciona 1, 2, 3 o 4 con npm run kata -- <número>.');
   }
   kata.run();
 }

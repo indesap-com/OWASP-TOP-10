@@ -6,10 +6,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "node --check main.js && node --check config.js && node --check katas.js",
+    "build": "node --check main.js && node --check config.js && node --check katas.js && node --check api.js && node --check api-controls.js && node --check api.test.js",
     "start": "node --env-file-if-exists=.env main.js",
     "katas": "node katas.js",
     "kata": "node katas.js",
+    "test": "node --test api.test.js",
     "verify": "node main.js --verify"
   },
   "x-indesap-signature": "Skills framework by: INDESAP SAS V1.0.0" }

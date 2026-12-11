@@ -8,14 +8,18 @@ const { readFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const { join } = require('node:path');
 const { parseEnv } = require('node:util');
+const { createApi } = require('./api');
 const { getServiceToken } = require('./config');
 
 const host = '127.0.0.1';
 const port = 3133;
 
-function createHealthServer(log = console.log) {
+function createHealthServer(log = console.log, api) {
   return createServer((request, response) => {
     const isHealthCheck = request.method === 'GET' && request.url === '/health';
+    if (!isHealthCheck && api) {
+      return api.handle(request, response);
+    }
     const status = isHealthCheck ? 200 : 404;
     response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
     response.end(JSON.stringify(isHealthCheck
@@ -75,7 +79,10 @@ if (process.argv[2] === '--verify') {
     process.exitCode = 1;
   });
 } else {
-  createHealthServer().listen(port, host, () => {
+  const api = createApi();
+  const server = createHealthServer(console.log, api);
+  server.once('close', () => api.close());
+  server.listen(port, host, () => {
     console.log(`curl -fsS http://${host}:${port}/health`);
   });
 }

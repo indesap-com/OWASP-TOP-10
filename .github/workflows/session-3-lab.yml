@@ -69,10 +69,15 @@ jobs:
           package-manager-cache: false
 
       # taxonomy: GATING_CONTROL
-      - name: Validar código y verificar la remediación
+      - name: Validar código y verificar la remediación de secretos
         working-directory: 'demo/sesion 3'
         run: |
           npm run build
           npm run verify
+
+      # taxonomy: GATING_CONTROL
+      - name: Ejecutar pruebas de seguridad de la API
+        working-directory: 'demo/sesion 3'
+        run: npm test
 
 # Skills framework by: INDESAP SAS V1.0.0
