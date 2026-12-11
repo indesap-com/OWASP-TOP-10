@@ -2,26 +2,64 @@
 
 class ControlPendingError extends Error {}
 
+const invoiceIdPattern = /^[1-9]\d{0,3}$/;
+const namePattern = /^(?:\p{L}\p{M}*)+(?:[ '’-](?:\p{L}\p{M}*)+)*$/u;
+const maxNameLength = 60;
+const invoiceSql = 'SELECT id, amount_cents AS amountCents FROM invoices WHERE id = ? AND owner = ?';
+const safeErrorCodes = new Set([
+  'SQLITE_BUSY',
+  'SQLITE_LOCKED',
+  'SQLITE_ERROR',
+  'SQLITE_CONSTRAINT',
+  'SQLITE_READONLY',
+  'SQLITE_FULL',
+  'SQLITE_IOERR',
+  'SQLITE_CORRUPT',
+  'SQLITE_CANTOPEN',
+  'ERR_SQLITE_ERROR',
+]);
+const unclassifiedErrorCode = 'UNCLASSIFIED_ERROR';
+
 function parseInvoiceId(value) {
-  // PS-03: acepta una cadena decimal canónica de 1 a 9999 o devuelve null.
-  throw new ControlPendingError();
+  if (typeof value !== 'string' || value.length < 1 || value.length > 4) {
+    return null;
+  }
+  if (!invoiceIdPattern.test(value)) {
+    return null;
+  }
+  const id = Number(value);
+  return Number.isInteger(id) && id >= 1 && id <= 9999 ? id : null;
 }
 
 function findInvoice(db, id, principal) {
-  // PS-02/PS-03: prepara SQL fijo con un parámetro por ID y dueño.
-  // Pasa los argumentos por separado y devuelve solo id y amountCents.
-  throw new ControlPendingError();
+  const row = db.prepare(invoiceSql).get(id, principal);
+  return row ? { id: row.id, amountCents: row.amountCents } : undefined;
 }
 
 function parseProfileUpdate(body) {
-  // Acepta un objeto con la única propiedad nombre. Rechaza tipos y campos extra.
-  // Recorta el nombre y valida de 1 a 60 caracteres y los separadores internos.
-  throw new ControlPendingError();
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return null;
+  }
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || keys[0] !== 'nombre') {
+    return null;
+  }
+  if (typeof body.nombre !== 'string') {
+    return null;
+  }
+  const nombre = body.nombre.trim();
+  const length = [...nombre].length;
+  if (length < 1 || length > maxNameLength || !namePattern.test(nombre)) {
+    return null;
+  }
+  return { nombre };
 }
 
 function logUnexpectedError(logError, ref, operation, error) {
-  // Registra {ref, operation, code} con un código operativo de una lista permitida.
-  // Evita imprimir el objeto Error, la petición o el contenido de la base de datos.
+  const code = typeof error?.code === 'string' && safeErrorCodes.has(error.code)
+    ? error.code
+    : unclassifiedErrorCode;
+  logError({ ref, operation, code });
 }
 
 module.exports = {
