@@ -1,0 +1,10 @@
+title = "OWASP sesión 3"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "session3-training-marker"
+description = "Marcador sintético del laboratorio, sin valor de autenticación"
+regex = '''\bSESION3-DEMO-[a-f0-9]{24}\b'''
+# Skills framework by: INDESAP SAS V1.0.0
