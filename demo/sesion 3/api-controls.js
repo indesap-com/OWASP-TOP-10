@@ -2,26 +2,40 @@
 
 class ControlPendingError extends Error {}
 
+const profileNamePattern = /^\p{L}[\p{L}\p{M}]*(?:[ '\u2019-]\p{L}[\p{L}\p{M}]*)*$/u;
+const sqliteErrorCodes = new Set(['SQLITE_BUSY', 'SQLITE_LOCKED', 'SQLITE_IOERR', 'ERR_SQLITE_ERROR']);
+
 function parseInvoiceId(value) {
-  // PS-03: acepta una cadena decimal canónica de 1 a 9999 o devuelve null.
-  throw new ControlPendingError();
+  if (typeof value !== 'string' || value.length < 1 || value.length > 4
+      || value[0] === '0' || /[^0-9]/u.test(value)) {
+    return null;
+  }
+  return Number(value);
 }
 
 function findInvoice(db, id, principal) {
-  // PS-02/PS-03: prepara SQL fijo con un parámetro por ID y dueño.
-  // Pasa los argumentos por separado y devuelve solo id y amountCents.
-  throw new ControlPendingError();
+  const invoice = db.prepare('SELECT id, amount_cents AS amountCents FROM invoices WHERE id = ? AND owner = ?')
+    .get(id, principal);
+  return invoice && { id: invoice.id, amountCents: invoice.amountCents };
 }
 
 function parseProfileUpdate(body) {
-  // Acepta un objeto con la única propiedad nombre. Rechaza tipos y campos extra.
-  // Recorta el nombre y valida de 1 a 60 caracteres y los separadores internos.
-  throw new ControlPendingError();
+  if (body === null || typeof body !== 'object' || Array.isArray(body)
+      || !Object.hasOwn(body, 'nombre') || Object.keys(body).length !== 1
+      || typeof body.nombre !== 'string') {
+    return null;
+  }
+
+  const nombre = body.nombre.trim();
+  if ([...nombre].length > 60 || !profileNamePattern.test(nombre)) {
+    return null;
+  }
+  return { nombre };
 }
 
 function logUnexpectedError(logError, ref, operation, error) {
-  // Registra {ref, operation, code} con un código operativo de una lista permitida.
-  // Evita imprimir el objeto Error, la petición o el contenido de la base de datos.
+  const code = sqliteErrorCodes.has(error?.code) ? error.code : 'UNEXPECTED_ERROR';
+  logError({ ref, operation, code });
 }
 
 module.exports = {

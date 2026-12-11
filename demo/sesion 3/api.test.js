@@ -138,5 +138,16 @@ test('Errores genéricos · la referencia de respuesta correlaciona el registro 
   assert.deepEqual(logs, [{ ref: body.ref, operation: 'profile.read', code: 'SQLITE_BUSY' }]);
 });
 
-// Añade aquí una prueba adicional de borde y nombra el control que verifica.
+test('PS-03 · el perfil acepta un nombre de 60 caracteres con guion interno', async t => {
+  const call = await startFixture(t);
+  const nombre = `${'Á'.repeat(29)}-${'é'.repeat(30)}`;
+  const profile = { nombre, rol: 'member' };
+
+  assert.deepEqual(await updateProfile(call, { nombre: ` ${nombre} ` }), {
+    status: 200,
+    body: profile,
+  });
+  assert.deepEqual(await call('/me'), { status: 200, body: profile });
+});
+
 // Skills framework by: INDESAP SAS V1.0.0
