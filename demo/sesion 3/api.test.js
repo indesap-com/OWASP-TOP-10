@@ -140,3 +140,23 @@ test('Errores genéricos · la referencia de respuesta correlaciona el registro 
 
 // Añade aquí una prueba adicional de borde y nombra el control que verifica.
 // Skills framework by: INDESAP SAS V1.0.0
+
+test('Validación · acepta un nombre de exactamente 60 caracteres', async t => {
+  const call = await startFixture(t);
+  const nombre = 'A'.repeat(60);
+
+  const profile = {
+    nombre,
+    rol: 'member',
+  };
+
+  assert.deepEqual(await updateProfile(call, { nombre }), {
+    status: 200,
+    body: profile,
+  });
+
+  assert.deepEqual(await call('/me'), {
+    status: 200,
+    body: profile,
+  });
+});

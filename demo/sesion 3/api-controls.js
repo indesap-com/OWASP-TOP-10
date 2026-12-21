@@ -3,25 +3,86 @@
 class ControlPendingError extends Error {}
 
 function parseInvoiceId(value) {
-  // PS-03: acepta una cadena decimal canónica de 1 a 9999 o devuelve null.
-  throw new ControlPendingError();
+  if (
+    typeof value !== 'string' ||
+    value.length < 1 ||
+    value.length > 4 ||
+    !/^[1-9][0-9]{0,3}$/.test(value)
+  ) {
+    return null;
+  }
+
+  const id = Number(value);
+
+  if (id < 1 || id > 9999 || String(id) !== value) {
+    return null;
+  }
+
+  return id;
 }
 
 function findInvoice(db, id, principal) {
-  // PS-02/PS-03: prepara SQL fijo con un parámetro por ID y dueño.
-  // Pasa los argumentos por separado y devuelve solo id y amountCents.
-  throw new ControlPendingError();
+  const sql = `
+    SELECT id, amount_cents AS amountCents
+    FROM invoices
+    WHERE id = ? AND owner = ?
+  `;
+
+  return db.prepare(sql).get(id, principal);
 }
 
 function parseProfileUpdate(body) {
-  // Acepta un objeto con la única propiedad nombre. Rechaza tipos y campos extra.
-  // Recorta el nombre y valida de 1 a 60 caracteres y los separadores internos.
-  throw new ControlPendingError();
+  if (
+    body === null ||
+    typeof body !== 'object' ||
+    Array.isArray(body)
+  ) {
+    return null;
+  }
+
+  const keys = Object.keys(body);
+
+  if (keys.length !== 1 || keys[0] !== 'nombre') {
+    return null;
+  }
+
+  if (typeof body.nombre !== 'string') {
+    return null;
+  }
+
+  const nombre = body.nombre.trim();
+
+  if ([...nombre].length < 1 || [...nombre].length > 60) {
+    return null;
+  }
+
+  const validName = /^\p{L}[\p{L}\p{M}]*(?:[ '’-]\p{L}[\p{L}\p{M}]*)*$/u;
+
+  if (!validName.test(nombre)) {
+    return null;
+  }
+
+  return { nombre };
 }
 
 function logUnexpectedError(logError, ref, operation, error) {
-  // Registra {ref, operation, code} con un código operativo de una lista permitida.
-  // Evita imprimir el objeto Error, la petición o el contenido de la base de datos.
+  const allowedCodes = new Set([
+    'SQLITE_BUSY',
+    'SQLITE_LOCKED',
+    'SQLITE_CONSTRAINT',
+    'SQLITE_IOERR',
+    'ERR_SQLITE_ERROR',
+  ]);
+
+  const code = allowedCodes.has(error?.code)
+    ? error.code
+    : 'UNEXPECTED_ERROR';
+
+  logError({
+    ref,
+    operation,
+    code,
+  });
 }
 
 module.exports = {
