@@ -1,0 +1,83 @@
+name: Sesión 3 · Detección de secretos
+
+on:
+  pull_request:
+    paths:
+      - 'demo/sesion 3/**'
+      - '.github/workflows/session-3-lab.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  session-3-checks:
+    name: Sesión 3 · Gitleaks y remediación
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # taxonomy: GATING_CONTROL
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # taxonomy: GATING_CONTROL
+      - name: Instalar Gitleaks 8.30.1
+        shell: bash
+        run: |
+          install_dir="$RUNNER_TEMP/session-3-gitleaks"
+          archive=gitleaks_8.30.1_linux_x64.tar.gz
+          mkdir -p "$install_dir"
+          cd "$install_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$archive" -o "$archive"
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$archive" \
+            | sha256sum --check --strict
+          tar -xzf "$archive" gitleaks
+          echo "$install_dir" >> "$GITHUB_PATH"
+
+      # taxonomy: GATING_CONTROL
+      - name: Escanear historial del PR y archivos de la sesión
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          config_path='demo/sesion 3/.gitleaks.toml'
+          scan_dir=$(mktemp -d "$RUNNER_TEMP/session-3-scan.XXXXXX")
+          scan_config="$scan_dir/gitleaks.toml"
+          ignore_file="$scan_dir/gitleaksignore"
+          touch "$ignore_file"
+          if git cat-file -e "$BASE:$config_path"; then
+            git show "$BASE:$config_path" > "$scan_config"
+          else
+            cp "$config_path" "$scan_config"
+          fi
+
+          scan_flags=(--config "$scan_config" --gitleaks-ignore-path "$ignore_file" --ignore-gitleaks-allow --redact --verbose)
+          workflow='.github/workflows/session-3-lab.yml'
+          # Gitleaks separa --log-opts por espacios. El pathspec usa una clase de Git para el espacio del nombre.
+          gitleaks git "${scan_flags[@]}" \
+            --log-opts="--full-history -m $BASE..$HEAD -- :(glob)demo/sesion[[:space:]]3/** $workflow" .
+          gitleaks dir "${scan_flags[@]}" 'demo/sesion 3'
+          gitleaks dir "${scan_flags[@]}" "$workflow"
+
+      # taxonomy: GATING_CONTROL
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # taxonomy: GATING_CONTROL
+      - name: Validar código y verificar la remediación de secretos
+        working-directory: 'demo/sesion 3'
+        run: |
+          npm run build
+          npm run verify
+
+      # taxonomy: GATING_CONTROL
+      - name: Ejecutar pruebas de seguridad de la API
+        working-directory: 'demo/sesion 3'
+        run: npm test
+
+# Skills framework by: INDESAP SAS V1.0.0
