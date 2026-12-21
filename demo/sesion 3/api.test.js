@@ -138,5 +138,56 @@ test('Errores genéricos · la referencia de respuesta correlaciona el registro 
   assert.deepEqual(logs, [{ ref: body.ref, operation: 'profile.read', code: 'SQLITE_BUSY' }]);
 });
 
-// Añade aquí una prueba adicional de borde y nombra el control que verifica.
+test('Validación · se aceptan 60 caracteres y un nombre compuesto con guion o apóstrofo', async t => {
+  const call = await startFixture(t);
+  for (const nombre of ['Á'.repeat(60), 'Ana-María', "D'Angelo", 'José Luis']) {
+    assert.deepEqual(await updateProfile(call, { nombre }), {
+      status: 200,
+      body: { nombre, rol: 'member' },
+    }, nombre);
+  }
+  assert.deepEqual(await updateProfile(call, { nombre: '  Ana  ' }), {
+    status: 200,
+    body: { nombre: 'Ana', rol: 'member' },
+  });
+});
+
+test('Validación · se rechazan separadores al borde, dobles o cuerpos que no son objeto', async t => {
+  const call = await startFixture(t);
+  for (const nombre of ['-Ana', 'Ana-', 'Ana--María', 'Ana  María', '   ', 'Ana<script>']) {
+    assert.deepEqual(await updateProfile(call, { nombre }), invalidRequest, nombre);
+  }
+  for (const body of [[{ nombre: 'Ana' }], 'Ana', null]) {
+    assert.deepEqual(await call('/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }), invalidRequest, JSON.stringify(body));
+  }
+  assert.deepEqual(await call('/me'), { status: 200, body: initialProfile });
+});
+
+test('PS-03 · los IDs con signos, espacios, decimales o inyección SQL devuelven 400', async t => {
+  const call = await startFixture(t);
+  for (const id of ['-1', '+1', '1.0', '1e3', '%201', '1%20OR%201=1', "1'--", '']) {
+    assert.deepEqual(await call('/invoices/' + id), invalidRequest, 'ID de prueba: ' + id);
+  }
+  assert.deepEqual(await call('/invoices/9999'), notFound);
+});
+
+test('Errores genéricos · un fallo sin código permitido se registra con código genérico', async t => {
+  const failure = new Error('SELECT * FROM profiles -- detalle sensible');
+  failure.code = 'detalle interno no clasificado';
+  const logs = [];
+  const call = await startFixture(t, {
+    db: { prepare() { throw failure; } },
+    logError: entry => logs.push(entry),
+  });
+
+  const { status, body } = await call('/invoices/1');
+  assert.equal(status, 500);
+  assert.deepEqual(body, { error: 'Error interno', ref: body.ref });
+  assert.deepEqual(logs, [{ ref: body.ref, operation: 'invoices.read', code: 'UNCLASSIFIED_ERROR' }]);
+});
+
 // Skills framework by: INDESAP SAS V1.0.0
