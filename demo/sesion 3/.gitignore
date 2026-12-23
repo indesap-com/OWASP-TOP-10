@@ -1,0 +1,6 @@
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+# Skills framework by: INDESAP SAS V1.0.0
